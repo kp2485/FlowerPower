@@ -41,43 +41,78 @@ enum Fates {
 
     // MARK: - Running colonies
 
-    /// What one colony was at the start and at the turn of every season.
-    ///
-    /// The first entry is always `.quiet`: a swarm in a bare cavity, which is
-    /// what the game calls it when one settles on the map.
+    /// The first swarm a colony threw in a season.
+    struct Swarm {
+        /// Day of the season, from nought.
+        var day: Int
+        /// How many bees went.
+        var bees: Int
+        /// How many days each worker had left: her span, less her days as
+        /// an adult and the wear on top of them. Not her age. A swarm in
+        /// spring is partly bees that came through the winter, seven months
+        /// old with a fortnight in them, and partly bees a fortnight old.
+        var daysLeft: [Int]
+    }
+
+    /// One colony's three years.
+    struct History {
+        /// What it was at the start and at the turn of every season. The
+        /// first entry is always `.quiet`: a swarm in a bare cavity, which is
+        /// what the game calls it when one settles on the map.
+        var states: [WildColonyState] = [.quiet]
+        /// The first swarm it threw in each season it began alive, or nil.
+        /// One shorter than `states`.
+        var swarms: [Swarm?] = []
+    }
+
+    /// Runs one colony and writes down what it was at the turn of every
+    /// season, and whether it swarmed in between.
     static func history(
         seed: UInt64,
         site: HiveLocationType,
         biome: Biome?,
         config: SimulationConfig,
         start: Date
-    ) -> [WildColonyState] {
+    ) -> History {
         var simulation = Simulation.newGame(
             at: HiveLocation(type: site), startingAt: start, config: config, seed: seed
         )
         if let biome { simulation.setTerrainBiome(biome) }
 
-        var states: [WildColonyState] = [.quiet]
+        var history = History()
         for _ in 0..<seasons {
             let ending = Season(day: simulation.day)
             var gone = false
-            for _ in 0..<Season.daysPerSeason {
-                _ = simulation.stepDay()
+            var swarm: Swarm?
+            for day in 0..<Season.daysPerSeason {
+                for event in simulation.stepDay() {
+                    if swarm == nil, case .swarmed(let bees) = event {
+                        let workers = simulation.world.lastSwarm?.workers ?? []
+                        swarm = Swarm(
+                            day: day, bees: bees,
+                            daysLeft: workers.map {
+                                max(0, Int(($0.effectiveLifespanDays
+                                            - Double($0.daysInStage) - $0.wear).rounded()))
+                            }
+                        )
+                    }
+                }
                 if simulation.hive.isCollapsed {
                     gone = true
                     break
                 }
             }
+            history.swarms.append(swarm)
             if gone {
-                states.append(.gone)
+                history.states.append(.gone)
                 break
             }
-            states.append(WildColonyState(ColonyStatus.evaluate(
+            history.states.append(WildColonyState(ColonyStatus.evaluate(
                 hive: simulation.hive, season: ending, config: config
             )))
-            if states.last == .gone { break }
+            if history.states.last == .gone { break }
         }
-        return states
+        return history
     }
 
     /// The same, for many colonies at once. Results are in trial order
@@ -89,7 +124,7 @@ enum Fates {
         biome: Biome?,
         config: SimulationConfig,
         start: Date
-    ) -> [[WildColonyState]] {
+    ) -> [History] {
         let results = Results(count: trials)
         DispatchQueue.concurrentPerform(iterations: trials) { trial in
             let run = history(
@@ -103,18 +138,18 @@ enum Fates {
 
     /// Somewhere for the cores to put what they find.
     private final class Results: @unchecked Sendable {
-        private var storage: [[WildColonyState]]
+        private var storage: [History]
         private let lock = NSLock()
 
-        init(count: Int) { storage = Array(repeating: [], count: count) }
+        init(count: Int) { storage = Array(repeating: History(), count: count) }
 
-        func set(_ value: [WildColonyState], at index: Int) {
+        func set(_ value: History, at index: Int) {
             lock.lock()
             storage[index] = value
             lock.unlock()
         }
 
-        var values: [[WildColonyState]] {
+        var values: [History] {
             lock.lock()
             defer { lock.unlock() }
             return storage
@@ -204,6 +239,47 @@ enum Fates {
         }
     }
 
+    /// How many of the colonies that began a season in one state swarmed in
+    /// it. Eight rows a ground and an age, in `Table`'s order.
+    struct SwarmTable {
+        var swarmed = Array(repeating: 0, count: Season.allCases.count * 2)
+        var total = Array(repeating: 0, count: Season.allCases.count * 2)
+
+        mutating func count(_ history: History, established: Bool) {
+            for step in history.swarms.indices {
+                let from = history.states[step]
+                guard from.isAlive else { break }
+                guard (step >= WildColonyFates.firstYearSeasons) == established else { continue }
+                let index = Table.index(step % Season.allCases.count, from: from)
+                total[index] += 1
+                if history.swarms[step] != nil { swarmed[index] += 1 }
+            }
+        }
+
+        static func + (lhs: SwarmTable, rhs: SwarmTable) -> SwarmTable {
+            var sum = SwarmTable()
+            for index in sum.total.indices {
+                sum.swarmed[index] = lhs.swarmed[index] + rhs.swarmed[index]
+                sum.total[index] = lhs.total[index] + rhs.total[index]
+            }
+            return sum
+        }
+
+        /// Eight chances, with a row too thin to trust taken from the first
+        /// of `others` that is not, as `Table.numbers` does.
+        func numbers(fallingBackOn others: [SwarmTable]) -> [Double] {
+            total.indices.map { index in
+                let candidates = [self] + others
+                let source = candidates.first { $0.total[index] >= Fates.thinRow }
+                    ?? candidates.max { $0.total[index] < $1.total[index] }
+                    ?? self
+                guard source.total[index] > 0 else { return 0 }
+                let chance = Double(source.swarmed[index]) / Double(source.total[index])
+                return (chance * 1000).rounded() / 1000
+            }
+        }
+    }
+
     /// The share of colonies still alive at the end of each year.
     static func survival(_ histories: [[WildColonyState]]) -> [Double] {
         guard !histories.isEmpty else { return [] }
@@ -264,11 +340,19 @@ enum Fates {
         var tables: [(biome: Biome, first: Table, later: Table)] = []
         var pooledFirst = Table()
         var pooledLater = Table()
+        var swarmTables: [(biome: Biome, first: SwarmTable, later: SwarmTable)] = []
+        var pooledSwarmsFirst = SwarmTable()
+        var pooledSwarmsLater = SwarmTable()
+        // Every first swarm of a season, anywhere, for when and how big.
+        var swarmDays = Array(repeating: [Int](), count: Season.allCases.count)
+        var swarmSizes: [Int] = []
+        var swarmDaysLeft: [Int] = []
         for biome in Biome.allCases {
-            let runs = histories(
+            let full = histories(
                 trials: trials, offset: 0, site: reference, biome: biome,
                 config: config, start: start
             )
+            let runs = full.map(\.states)
             var first = Table()
             var later = Table()
             for run in runs {
@@ -278,6 +362,23 @@ enum Fates {
             pooledFirst = pooledFirst + first
             pooledLater = pooledLater + later
             tables.append((biome, first, later))
+
+            var swarmsFirst = SwarmTable()
+            var swarmsLater = SwarmTable()
+            for run in full {
+                swarmsFirst.count(run, established: false)
+                swarmsLater.count(run, established: true)
+                for (step, swarm) in run.swarms.enumerated() {
+                    guard let swarm else { continue }
+                    swarmDays[step % Season.allCases.count].append(swarm.day)
+                    swarmSizes.append(swarm.bees)
+                    swarmDaysLeft += swarm.daysLeft
+                }
+            }
+            pooledSwarmsFirst = pooledSwarmsFirst + swarmsFirst
+            pooledSwarmsLater = pooledSwarmsLater + swarmsLater
+            swarmTables.append((biome, swarmsFirst, swarmsLater))
+
             print(pad(biome.rawValue, 11)
                   + "alive after 1, 2, 3 years:"
                   + survival(runs).map(percent).joined(separator: " "))
@@ -309,6 +410,63 @@ enum Fates {
             line("ALL", pooled)
         }
 
+        // Swarms. The share of the colonies that began a season in a state
+        // that threw at least one swarm in it.
+        func swarmLine(_ label: String, _ table: SwarmTable) {
+            for (offset, state) in [WildColonyState.thriving, .quiet].enumerated() {
+                var text = pad(offset == 0 ? label : "", 11)
+                for season in Season.allCases.indices {
+                    let index = Table.index(season, from: state)
+                    let share = table.total[index] > 0
+                        ? Double(table.swarmed[index]) / Double(table.total[index]) : 0
+                    text += pad("\(state == .thriving ? "T" : "Q") " + percent(share)
+                                + " n=\(table.total[index])", 22)
+                }
+                print(text)
+            }
+        }
+        for (title, first) in [("The first year", true), ("The years after", false)] {
+            print("")
+            print("\(title): the share that swarmed in a season, by what they were at the start of it")
+            print(pad("", 11) + Season.allCases.map { pad("\($0.rawValue)", 22) }.joined())
+            for entry in swarmTables { swarmLine(entry.biome.rawValue, first ? entry.first : entry.later) }
+            swarmLine("ALL", first ? pooledSwarmsFirst : pooledSwarmsLater)
+        }
+
+        // When in a season, and how many bees. A window is the middle four
+        // fifths of the days swarms left on; a season with too few to say
+        // has none, and no wild colony swarms in it.
+        var windows: [(season: Season, window: ClosedRange<Int>?)] = []
+        print("")
+        for (index, season) in Season.allCases.enumerated() {
+            let days = swarmDays[index].sorted()
+            guard days.count >= thinRow else {
+                windows.append((season, nil))
+                print(pad("\(season.rawValue)", 11) + "\(days.count) swarms, too few for a window")
+                continue
+            }
+            let low = days[days.count / 10]
+            let high = days[days.count - 1 - days.count / 10]
+            windows.append((season, low...high))
+            print(pad("\(season.rawValue)", 11)
+                  + "\(days.count) swarms, four fifths of them between day \(low) and day \(high) of the season")
+        }
+        let sizes = swarmSizes.sorted()
+        let typicalSwarm = sizes.isEmpty ? 0 : sizes[sizes.count / 2]
+        print("a swarm is \(typicalSwarm) bees at the median, of \(sizes.count) counted")
+
+        // How long they have: the bee in the middle of each twentieth of
+        // every bee in every swarm, from least left to most. The middle and
+        // not the edge, because the edges are the one bee in two hundred
+        // thousand with no days left and the one with seven months.
+        let left = swarmDaysLeft.sorted()
+        let leftSteps: [Int] = left.isEmpty ? [] : (0..<20).map { step in
+            left[min(left.count - 1, (left.count - 1) * (2 * step + 1) / 40)]
+        }
+        print("their bees have this many days left, by twentieths from least to most: "
+              + leftSteps.map(String.init).joined(separator: " ")
+              + "  (\(left.count) bees, from \(left.first ?? 0) to \(left.last ?? 0))")
+
         // Sites. Each kind of nest on the ground its own seed gives it, so
         // the ratio is the cavity and not one parish.
         //
@@ -323,7 +481,7 @@ enum Fates {
             let runs = histories(
                 trials: siteTrials, offset: 0, site: site, biome: nil,
                 config: config, start: start
-            ).map { Array($0.prefix(9)) }
+            ).map { Array($0.states.prefix(9)) }
             var atRisk = 0
             var lost = 0
             for run in runs {
@@ -397,6 +555,45 @@ enum Fates {
         print("        }")
         print("    }")
         print("")
+        print("    /// Eight chances a biome and an age: for spring, summer, autumn and")
+        print("    /// winter in turn, the chance that a colony thriving at the start of the")
+        print("    /// season throws a swarm in it, then that a quiet one does.")
+        print("    public static func swarmTable(for biome: Biome, established: Bool) -> [Double] {")
+        print("        switch (biome, established) {")
+        for entry in swarmTables {
+            for (established, table, others) in [
+                (false, entry.first, [pooledSwarmsFirst, entry.later, pooledSwarmsLater]),
+                (true, entry.later, [pooledSwarmsLater, entry.first, pooledSwarmsFirst])
+            ] {
+                let numbers = table.numbers(fallingBackOn: others)
+                print("        case (.\(entry.biome.rawValue), \(established)):")
+                print("            return [" + numbers.map(number).joined(separator: ", ") + "]")
+            }
+        }
+        print("        }")
+        print("    }")
+        print("")
+        print("    /// The days of a season wild colonies swarm on, from nought, or nil for")
+        print("    /// a season they do not swarm in.")
+        print("    public static func swarmWindow(in season: Season) -> ClosedRange<Int>? {")
+        print("        switch season {")
+        for entry in windows {
+            if let window = entry.window {
+                print("        case .\(entry.season.rawValue): return \(window.lowerBound)...\(window.upperBound)")
+            } else {
+                print("        case .\(entry.season.rawValue): return nil")
+            }
+        }
+        print("        }")
+        print("    }")
+        print("")
+        print("    /// How many workers leave in a swarm, at the median.")
+        print("    public static let swarmWorkers = \(typicalSwarm)")
+        print("")
+        print("    /// How many days the workers in a swarm have left to live: the bee in")
+        print("    /// the middle of each twentieth, from those with least to those with most.")
+        print("    public static let swarmDaysLeft = [" + leftSteps.map(String.init).joined(separator: ", ") + "]")
+        print("")
         print("    // END MEASURED")
     }
 
@@ -417,7 +614,7 @@ enum Fates {
             let runs = histories(
                 trials: trials, offset: 100_000, site: reference, biome: biome,
                 config: config, start: start
-            )
+            ).map(\.states)
             let engine = survival(runs)
             let table = chainSurvival(on: biome, in: reference)
             let gap = zip(engine, table).map { abs($0 - $1) }.max() ?? 0

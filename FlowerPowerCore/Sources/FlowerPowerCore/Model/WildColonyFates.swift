@@ -62,6 +62,65 @@ public enum WildColonyFates {
             .adjusted(byHazard: hazard(in: site))
     }
 
+    /// The chance that a colony in this state at the start of a season throws
+    /// a swarm before the end of it.
+    ///
+    /// Counted beside the fates, from the same colonies: the share of those
+    /// that began a season thriving, or quiet, in which the engine's own
+    /// swarm left at least once. It is not adjusted for the nest. A colony in
+    /// a poor cavity is lost sooner, which the fates already say; nothing
+    /// measured says it swarms less while it lasts.
+    public static func swarmChance(
+        from state: WildColonyState,
+        through season: Season,
+        on biome: Biome,
+        established: Bool
+    ) -> Double {
+        // A season with no days measured to swarm on has no chance either,
+        // whatever two colonies in two thousand once did in it.
+        guard state.isAlive, swarmWindow(in: season) != nil else { return 0 }
+        let row = swarmTable(for: biome, established: established)
+        let seasonIndex = Season.allCases.firstIndex(of: season) ?? 0
+        let index = seasonIndex * 2 + (state == .thriving ? 0 : 1)
+        guard row.indices.contains(index) else { return 0 }
+        return min(1, max(0, row[index]))
+    }
+
+    /// How long the bee at one place in a swarm has been an adult, when the
+    /// swarm is made rather than counted out of a colony.
+    ///
+    /// The engine's own swarms are its oldest bees, and how long they have
+    /// left decides whether a swarm lives: brood takes three weeks, and the
+    /// bees who settle have to last until it emerges. A swarm made of bees
+    /// all a month old — which is what a swarm somebody sent used to be —
+    /// dies in the gap, every one of them of old age in the same week. So
+    /// the days they have left are the measured ones, spread the way they
+    /// were counted, and each bee is made a summer bee of the age that
+    /// leaves her that many.
+    ///
+    /// - Parameters:
+    ///   - index: which bee, from nought.
+    ///   - count: how many there are.
+    public static func swarmAge(ofBee index: Int, of count: Int) -> Int {
+        let span = WorkerPhysiology.summer.lifespanDays
+        let steps = swarmDaysLeft
+        guard let least = steps.first, count > 0 else { return span / 2 }
+
+        // Each number is the middle of a twentieth of the swarm, so a bee is
+        // placed among them by the middle of her own share of it.
+        let place = (Double(min(max(index, 0), count - 1)) + 0.5) / Double(count)
+            * Double(steps.count) - 0.5
+        let below = min(max(Int(place.rounded(.down)), 0), steps.count - 1)
+        let above = min(below + 1, steps.count - 1)
+        let share = min(1, max(0, place - Double(below)))
+        let left = place <= 0
+            ? Double(least)
+            : Double(steps[below]) + Double(steps[above] - steps[below]) * share
+        // One day at least: a bee with none is not in the swarm. And a
+        // summer bee's span at most, which is what she is made as.
+        return min(span - 1, max(0, span - Int(left.rounded())))
+    }
+
     // BEGIN MEASURED — written by `beesim --fates`; do not edit by hand.
 
     /// When the table below was taken, and how.
@@ -189,6 +248,60 @@ public enum WildColonyFates {
         case .nestbox: return 2.13
         }
     }
+
+    /// Eight chances a biome and an age: for spring, summer, autumn and
+    /// winter in turn, the chance that a colony thriving at the start of the
+    /// season throws a swarm in it, then that a quiet one does.
+    public static func swarmTable(for biome: Biome, established: Bool) -> [Double] {
+        switch (biome, established) {
+        case (.meadow, false):
+            return [0.692, 0.000, 0.450, 0.002, 0.000, 0.000, 0.000, 0.000]
+        case (.meadow, true):
+            return [0.692, 0.397, 0.812, 0.356, 0.000, 0.000, 0.000, 0.000]
+        case (.hedgerow, false):
+            return [0.692, 0.000, 0.306, 0.000, 0.000, 0.005, 0.000, 0.000]
+        case (.hedgerow, true):
+            return [0.692, 0.172, 0.644, 0.104, 0.000, 0.005, 0.000, 0.000]
+        case (.woodland, false):
+            return [0.692, 0.000, 0.099, 0.002, 0.000, 0.005, 0.000, 0.000]
+        case (.woodland, true):
+            return [0.692, 0.143, 0.726, 0.184, 0.000, 0.005, 0.000, 0.000]
+        case (.riverbank, false):
+            return [0.692, 0.000, 0.297, 0.000, 0.003, 0.000, 0.000, 0.000]
+        case (.riverbank, true):
+            return [0.692, 0.249, 0.769, 0.164, 0.000, 0.000, 0.000, 0.000]
+        case (.farmland, false):
+            return [0.692, 0.000, 0.287, 0.000, 0.000, 0.005, 0.000, 0.000]
+        case (.farmland, true):
+            return [0.692, 0.208, 0.769, 0.184, 0.000, 0.005, 0.000, 0.000]
+        case (.village, false):
+            return [0.692, 0.000, 0.282, 0.002, 0.000, 0.005, 0.000, 0.000]
+        case (.village, true):
+            return [0.692, 0.244, 0.676, 0.140, 0.000, 0.005, 0.000, 0.000]
+        case (.heath, false):
+            return [0.692, 0.000, 0.186, 0.000, 0.000, 0.005, 0.000, 0.000]
+        case (.heath, true):
+            return [0.692, 0.186, 0.639, 0.184, 0.000, 0.005, 0.000, 0.000]
+        }
+    }
+
+    /// The days of a season wild colonies swarm on, from nought, or nil for
+    /// a season they do not swarm in.
+    public static func swarmWindow(in season: Season) -> ClosedRange<Int>? {
+        switch season {
+        case .spring: return 49...84
+        case .summer: return 8...37
+        case .autumn: return nil
+        case .winter: return nil
+        }
+    }
+
+    /// How many workers leave in a swarm, at the median.
+    public static let swarmWorkers = 84
+
+    /// How many days the workers in a swarm have left to live: the bee in
+    /// the middle of each twentieth, from those with least to those with most.
+    public static let swarmDaysLeft = [1, 2, 3, 5, 6, 8, 9, 11, 12, 14, 15, 17, 18, 20, 21, 23, 24, 26, 28, 31]
 
     // END MEASURED
 }

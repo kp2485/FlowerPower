@@ -83,6 +83,11 @@ public struct ColonyNews: Equatable, Sendable {
         /// than about the colony. `ColonySnapshot.headlineIsAboutForage`.
         public var headlineIsAboutForage: Bool = false
 
+        /// The day a colony on the map threw the swarm that is on offer, and
+        /// where that colony is. Set after `init`, which is long enough.
+        public var wildSwarmDay: Int? = nil
+        public var wildSwarmPlace: String? = nil
+
         public init(
             status: ColonyStatus,
             headline: String = "",
@@ -204,6 +209,17 @@ public struct ColonyNews: Equatable, Sendable {
                 identifier: "departed-\(departed)",
                 title: "A swarm has left",
                 body: "The old queen has gone with most of the bees. Stay with the colony, or follow the swarm."
+            ))
+        }
+        // A colony they left has thrown a swarm. Said once a swarm, and only
+        // while the colony they have is alive: a dead one has Begin Again in
+        // front of it, which is the same choice with more in it.
+        if let thrown = after.wildSwarmDay, before.wildSwarmDay != thrown, after.status.isAlive {
+            let place = after.wildSwarmPlace.map { "The colony at \($0)" } ?? "A colony on the map"
+            news.append(ColonyNews(
+                identifier: "wild-swarm-\(thrown)",
+                title: "A swarm from a colony you know",
+                body: "\(place) has thrown a swarm. You can go with it, and leave this colony to itself."
             ))
         }
         // The colony is short for winter and the player is holding honey it
@@ -342,6 +358,7 @@ public extension ColonySnapshot {
             rumouredChunks: terrain?.rumoured.count ?? 0
         )
         .with(headlineIsAboutForage: headlineIsAboutForage)
+        .with(wildSwarm: terrain?.wildSwarm)
     }
 }
 
@@ -352,6 +369,13 @@ extension ColonyNews.Facts {
     func with(headlineIsAboutForage: Bool) -> ColonyNews.Facts {
         var copy = self
         copy.headlineIsAboutForage = headlineIsAboutForage
+        return copy
+    }
+
+    func with(wildSwarm: MapSwarm?) -> ColonyNews.Facts {
+        var copy = self
+        copy.wildSwarmDay = wildSwarm?.day
+        copy.wildSwarmPlace = wildSwarm?.placeName
         return copy
     }
 }

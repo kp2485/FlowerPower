@@ -74,6 +74,9 @@ public struct WildColony: Codable, Equatable, Sendable, Identifiable {
         case died
         /// A nest the player's colony walked out of.
         case abandoned
+        /// A swarm one of the colonies on the map threw, which nobody went
+        /// with.
+        case wildSwarm
     }
 
     /// Its number among every colony this map has ever recorded. Never
@@ -146,6 +149,104 @@ public struct WildColony: Codable, Equatable, Sendable, Identifiable {
     /// A wild colony's comb is never counted, so this is a share of what the
     /// cavity holds.
     public static let combLeftShare = 0.4
+}
+
+// MARK: - A swarm from one of them
+
+/// A swarm a colony on the map has thrown, hanging where it left.
+///
+/// This is how a player goes back. A colony they left cannot be picked up
+/// again — nobody has been counting its bees — but when it swarms, the swarm
+/// is a fresh start like any other, and they can go with it: the colony they
+/// are living in stays on the map in its turn, and the swarm settles wherever
+/// they choose. If nobody goes with it, it finds a cavity near the colony it
+/// came from and is one more colony on the map.
+///
+/// Only its number of bees is kept. The bees are made when somebody follows
+/// it, as a swarm somebody sent is.
+public struct WildSwarm: Codable, Equatable, Sendable {
+
+    /// The colony it left.
+    public let colonyID: Int
+
+    /// The parish it is hanging in, measured from the nest — so it moves
+    /// when the nest does, with everything else on the map.
+    public var chunk: ChunkCoordinate
+
+    /// The day it left, by the present colony's clock.
+    public var day: Int
+
+    public let workers: Int
+
+    /// The last queen the player knew in the colony it came from. She is the
+    /// one who left with it.
+    public let queenTitle: String?
+
+    /// Which generation of the player's line a colony founded from it is.
+    public let generation: Int
+
+    public init(
+        colonyID: Int,
+        chunk: ChunkCoordinate,
+        day: Int,
+        workers: Int,
+        queenTitle: String? = nil,
+        generation: Int = 1
+    ) {
+        self.colonyID = colonyID
+        self.chunk = chunk
+        self.day = day
+        self.workers = max(1, workers)
+        self.queenTitle = queenTitle
+        self.generation = generation
+    }
+
+    /// The swarm as bees, for the engine to found a colony from.
+    ///
+    /// Flying-age workers and a mated queen, as `SwarmShare` makes them for
+    /// a swarm that arrived in a file, and the honey a swarm of the player's
+    /// own would have carried. Identifiers are placeholders;
+    /// `Simulation.newGame(fromSwarm:)` issues real ones.
+    public func departedSwarm(config: SimulationConfig) -> DepartedSwarm {
+        DepartedSwarm(
+            made: workers, day: day, genetics: .standard,
+            honeyCarried: Double(workers) * config.honeyCarriedPerSwarmBee
+        )
+    }
+}
+
+public extension DepartedSwarm {
+
+    /// A swarm made from a number, for one that nobody counted out of a
+    /// colony: a swarm from a colony on the map, or one somebody sent.
+    ///
+    /// A mated queen and flying-age workers, as old as the bees in the
+    /// engine's own swarms were measured to be. Identifiers are
+    /// placeholders; `Simulation.newGame(fromSwarm:)` issues real ones.
+    init(
+        made workerCount: Int,
+        day: Int,
+        genetics: QueenGenetics,
+        honeyCarried: Double,
+        queenVitality: Double = 1,
+        queenNumber: Int? = nil
+    ) {
+        let queen = Bee(
+            id: .unassigned, kind: .queen, stage: .adult,
+            daysInStage: 40, vitality: queenVitality
+        )
+        let workers = (0..<max(0, workerCount)).map { index in
+            Bee(
+                id: .unassigned, kind: .worker, stage: .adult,
+                daysInStage: WildColonyFates.swarmAge(ofBee: index, of: workerCount),
+                patriline: UInt8(index % max(1, genetics.patrilines))
+            )
+        }
+        self.init(
+            day: day, queen: queen, workers: workers, genetics: genetics,
+            honeyCarried: honeyCarried, queenNumber: queenNumber
+        )
+    }
 }
 
 // MARK: - Fates

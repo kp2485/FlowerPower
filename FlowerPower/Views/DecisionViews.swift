@@ -326,6 +326,107 @@ struct DepartedSwarmCard: View {
     }
 }
 
+// MARK: - A swarm from a colony on the map
+
+/// A colony the player is not living in has thrown a swarm.
+///
+/// The way back to a colony they left: not into it, but with what comes out
+/// of it. The colony they have now stays on the map in its turn.
+struct WildSwarmCard: View {
+
+    let swarm: MapSwarm
+    @Environment(GameStore.self) private var store
+
+    private var lingerLine: String {
+        swarm.daysLeft <= 0
+            ? "They will not hang there another day."
+            : "They will hang there for \(swarm.daysLeft.counted("day")) more, and then find a cavity of their own."
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Image(systemName: "bird")
+                    .foregroundStyle(Theme.queen)
+                    .accessibilityHidden(true)
+                Text("A swarm you could go with")
+                    .font(.headline)
+            }
+
+            Text("\(swarm.source), \(MapDistance.text(metres: swarm.distanceMetres, direction: swarm.direction)): about \(swarm.workers.counted("bee")) and a laying queen, hanging near the nest they left. \(lingerLine)")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Text("Go with them and the colony you have now carries on without you, and stays on the map. The garden stays where it is planted.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            WildSwarmActions()
+        }
+        .card()
+    }
+}
+
+/// The two answers to a swarm from a colony on the map, and the chooser the
+/// first one opens. Shared by the decision card and the colony's card on the
+/// map, so the question is answered the same way from both.
+struct WildSwarmActions: View {
+
+    @Environment(GameStore.self) private var store
+    @State private var isChoosingSite = false
+    @State private var answers = 0
+
+    var body: some View {
+        // Asked for when drawn rather than published, like every other list
+        // of sites: it is a dozen parishes of arithmetic.
+        let options = store.wildSwarmSiteOptions()
+
+        VStack(alignment: .leading, spacing: 12) {
+            if options.isEmpty {
+                Label(
+                    "There is no free cavity in reach of that colony for a swarm to take.",
+                    systemImage: "exclamationmark.triangle"
+                )
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Button {
+                isChoosingSite = true
+            } label: {
+                Label("Go With the Swarm", systemImage: "arrow.right.circle.fill")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(Theme.honey)
+            .foregroundStyle(Theme.onHoney)
+            .disabled(options.isEmpty)
+
+            Button {
+                store.letWildSwarmGo()
+                answers += 1
+            } label: {
+                Text("Stay Here")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+            .tint(Theme.honey)
+        }
+        .sensoryFeedback(.success, trigger: answers)
+        .sheet(isPresented: $isChoosingSite) {
+            SiteChooserView(reason: .followingWildSwarm, options: options) { site in
+                store.followWildSwarm(toSiteAt: site.chunk)
+                answers += 1
+                isChoosingSite = false
+            }
+            .childSheet()
+        }
+    }
+}
+
 // MARK: - The autumn entrance
 
 struct EntranceDecisionCard: View {

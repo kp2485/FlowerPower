@@ -378,23 +378,171 @@ public struct WorldGenerator: Equatable, Sendable {
     ///
     /// Drawn from the same hash as the fields, on its own salts, so a chunk's
     /// name is as reproducible as its biome.
+    ///
+    /// **And no two within reach of each other are the same.** Eighty names
+    /// a kind of ground, and fifty for a village, is not many for a map of a
+    /// hundred parishes, and a name stopped being a label the day a swarm
+    /// could be sent to one: two Almshouses at Nettlebed on a list of
+    /// cavities are a choice the player cannot read. So a parish that would
+    /// have the name of another within `nameReach` of it, and comes after it
+    /// in a fixed order, is called something else — the same noun, with a
+    /// word from a second list that the first never uses. The first of any
+    /// such group keeps its name, which is why most parishes are called what
+    /// they were before this existed.
     func name(for biome: Biome, at coordinate: ChunkCoordinate) -> String {
-        let coordinate = absolute(coordinate)
-        let nouns = Self.nouns(for: biome)
-        let noun = nouns[Self.index(seed: seed, salt: 11, coordinate: coordinate, count: nouns.count)]
+        let place = absolute(coordinate)
+        let draws = Self.nameDraws(seed: seed, biome: biome, at: place)
+        let noun = Self.nouns(for: biome)[draws.noun]
 
-        guard biome == .village else {
-            let qualifier = Self.qualifiers[
-                Self.index(seed: seed, salt: 12, coordinate: coordinate, count: Self.qualifiers.count)
-            ]
-            return "\(qualifier) \(noun)"
+        let second: String
+        if isFirstOfItsName(biome, atAbsolute: place) {
+            second = biome == .village ? Self.places[draws.second] : Self.qualifiers[draws.second]
+        } else {
+            let other = secondName(for: biome, atAbsolute: place, depth: 0)
+            second = biome == .village ? Self.otherPlaces[other] : Self.otherQualifiers[other]
         }
-
-        let place = Self.places[
-            Self.index(seed: seed, salt: 13, coordinate: coordinate, count: Self.places.count)
-        ]
-        return "the \(noun) at \(place)"
+        return biome == .village ? "the \(noun) at \(second)" : "\(second) \(noun)"
     }
+
+    /// The two draws a name is first made of: the noun, and the qualifier
+    /// or, for a village, the place. Two parishes on the same kind of ground
+    /// would have the same name exactly when these are the same.
+    ///
+    /// - Parameter place: an absolute coordinate.
+    static func nameDraws(
+        seed: UInt64, biome: Biome, at place: ChunkCoordinate
+    ) -> (noun: Int, second: Int) {
+        (
+            noun: index(seed: seed, salt: 11, coordinate: place, count: nouns(for: biome).count),
+            second: biome == .village
+                ? index(seed: seed, salt: 13, coordinate: place, count: places.count)
+                : index(seed: seed, salt: 12, coordinate: place, count: qualifiers.count)
+        )
+    }
+
+    /// How far apart, in parishes, two parishes have to be before they may
+    /// share a name. A little further than a swarm flies, so nothing a nest
+    /// can reach is called what the nest is, and nothing in reach of
+    /// anything is called what it is.
+    static let nameReach = 6
+
+    /// How many second names a parish has to choose from, in its own order.
+    static let nameChoices = 6
+
+    /// How many renamed parishes in a row are followed before giving up. A
+    /// chain this long needs nine parishes, each within reach of the next
+    /// and each wanting a second name the one before took.
+    static let nameDepth = 8
+
+    /// The parishes within reach of one that come before it, in the order
+    /// names are given out in: by `q`, then by `r`, in the country's own
+    /// coordinates. A hexagon of parishes is the pairs whose two steps and
+    /// their sum are all short.
+    private static func earlier(than place: ChunkCoordinate) -> [ChunkCoordinate] {
+        var found: [ChunkCoordinate] = []
+        let reach = nameReach
+        for dq in -reach...0 {
+            for dr in max(-reach, -reach - dq)...min(reach, reach - dq) {
+                guard dq < 0 || dr < 0 else { continue }
+                found.append(ChunkCoordinate(q: place.q + dq, r: place.r + dr))
+            }
+        }
+        return found
+    }
+
+    /// Whether no earlier parish within reach would be called the same.
+    ///
+    /// Two hashes a parish, and the biome only of one whose draws match.
+    ///
+    /// - Parameter place: an absolute coordinate.
+    func isFirstOfItsName(_ biome: Biome, atAbsolute place: ChunkCoordinate) -> Bool {
+        // Asked in the country's own coordinates from here on.
+        let country = origin == .origin ? self : WorldGenerator(seed: seed)
+        let nounCount = Self.nouns(for: biome).count
+        let secondSalt: UInt64 = biome == .village ? 13 : 12
+        let secondCount = biome == .village ? Self.places.count : Self.qualifiers.count
+        let noun = Self.index(seed: seed, salt: 11, coordinate: place, count: nounCount)
+        let second = Self.index(seed: seed, salt: secondSalt, coordinate: place, count: secondCount)
+
+        for other in Self.earlier(than: place) {
+            if Self.index(seed: seed, salt: 11, coordinate: other, count: nounCount) == noun,
+               Self.index(seed: seed, salt: secondSalt, coordinate: other, count: secondCount) == second,
+               country.biome(at: other) == biome {
+                return false
+            }
+        }
+        return true
+    }
+
+    /// The second names a parish would take, in the order it would take
+    /// them: indices into `otherPlaces` for a village and `otherQualifiers`
+    /// for anything else.
+    private static func secondChoices(
+        seed: UInt64, biome: Biome, at place: ChunkCoordinate
+    ) -> [Int] {
+        let count = biome == .village ? otherPlaces.count : otherQualifiers.count
+        return (0..<nameChoices).map { choice in
+            index(seed: seed, salt: 14 + UInt64(choice), coordinate: place, count: count)
+        }
+    }
+
+    /// What a parish that cannot have its first name is called instead.
+    ///
+    /// The first of its own choices that no earlier renamed parish within
+    /// reach, with the same noun, ended up with. Which means asking what
+    /// those ended up with, which is this question again — but only of a
+    /// parish that is itself renamed and shares one of these choices, and
+    /// there are few enough of those that the asking stops almost at once.
+    ///
+    /// Two renamed parishes within reach can therefore never share a name,
+    /// because the later looked at the earlier; and a renamed parish can
+    /// never share one with a parish that kept its own, because the two
+    /// lists have no word in common.
+    ///
+    /// - Parameter place: an absolute coordinate.
+    /// - Returns: an index into the second list for this kind of ground.
+    func secondName(for biome: Biome, atAbsolute place: ChunkCoordinate, depth: Int) -> Int {
+        let country = origin == .origin ? self : WorldGenerator(seed: seed)
+        let nounCount = Self.nouns(for: biome).count
+        let noun = Self.index(seed: seed, salt: 11, coordinate: place, count: nounCount)
+        let choices = Self.secondChoices(seed: seed, biome: biome, at: place)
+
+        var taken: [Int] = []
+        for other in Self.earlier(than: place) {
+            guard Self.index(seed: seed, salt: 11, coordinate: other, count: nounCount) == noun else {
+                continue
+            }
+            let theirs = Self.secondChoices(seed: seed, biome: biome, at: other)
+            guard theirs.contains(where: choices.contains),
+                  country.biome(at: other) == biome,
+                  !country.isFirstOfItsName(biome, atAbsolute: other)
+            else { continue }
+            taken.append(
+                depth < Self.nameDepth
+                    ? country.secondName(for: biome, atAbsolute: other, depth: depth + 1)
+                    : theirs[0]
+            )
+        }
+        // Every one of them taken is six earlier parishes of one noun, all
+        // renamed, all within reach. Somebody is going to share.
+        return choices.first { !taken.contains($0) } ?? choices[0]
+    }
+
+    /// The qualifiers a parish takes when its first name is another's. The
+    /// same kind of word as `qualifiers`, and none of them in it.
+    static let otherQualifiers: [String] = [
+        "Rook", "Hare", "Elder", "Thorn", "Withy", "Clay", "Chalk", "Red",
+        "Grey", "High", "Low", "Far", "Glebe", "Kiln", "Pound", "Tithe",
+        "Warren", "Marl", "Rush", "Briar", "Lark", "Hazel", "Holly", "Crow"
+    ]
+
+    /// And the villages. None of them in `places`.
+    static let otherPlaces: [String] = [
+        "Wendlebury", "Ashcombe", "Fenwick", "Hartwell", "Littlecote",
+        "Morton", "Netherby", "Orchardleigh", "Pennington", "Radwell",
+        "Saxby", "Tidmarsh", "Upcott", "Wickham", "Yarnton",
+        "Barrowden", "Chilcote", "Dunmere", "Elmstead", "Foxholes"
+    ]
 
     /// An index into a word list, from the hash. Modulo rather than a scaled
     /// unit value, so the choice is exact integer arithmetic and cannot move

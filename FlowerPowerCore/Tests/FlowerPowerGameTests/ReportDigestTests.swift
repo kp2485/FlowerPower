@@ -191,6 +191,7 @@ struct ReportDigestTests {
         .swarmSettled(place: "Long Covert"),
         .wildColonyLost(place: "Long Covert", during: .winter),
         .wildColonyFaltered(place: "Long Covert"), .wildColonyRecovered(place: "Long Covert"),
+        .wildColonySwarmed(place: "Long Covert"),
         .milestone(.firstFlower)
     ]
 

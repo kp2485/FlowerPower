@@ -175,6 +175,92 @@ struct WorldGeneratorTests {
         #expect(names.count > 20)
     }
 
+    /// The hex distance between two parishes.
+    private func parishes(from one: ChunkCoordinate, to other: ChunkCoordinate) -> Int {
+        let dq = one.q - other.q
+        let dr = one.r - other.r
+        return max(abs(dq), abs(dr), abs(dq + dr))
+    }
+
+    @Test("No two parishes within reach of each other have the same name",
+          arguments: [42, 808, 2_026, 31, 7] as [UInt64])
+    func namesDoNotRepeatNearby(seed: UInt64) {
+        let generator = WorldGenerator(seed: seed)
+        var places: [String: [ChunkCoordinate]] = [:]
+        var renamed = 0
+        var total = 0
+        for q in -14...14 {
+            for r in -14...14 {
+                let coordinate = ChunkCoordinate(q: q, r: r)
+                let chunk = generator.chunk(at: coordinate)
+                places[chunk.name, default: []].append(coordinate)
+                total += 1
+                if !generator.isFirstOfItsName(chunk.biome, atAbsolute: coordinate) { renamed += 1 }
+            }
+        }
+        // Asked of each name in turn, so the dictionary's order cannot
+        // reach anything that is said.
+        for (name, sharing) in places where sharing.count > 1 {
+            for (index, one) in sharing.enumerated() {
+                for other in sharing[(index + 1)...] {
+                    let apart = parishes(from: one, to: other)
+                    #expect(apart > WorldGenerator.nameReach,
+                            "seed \(seed): two called '\(name)', \(apart) parishes apart")
+                }
+            }
+        }
+        // And it is a few parishes and not a new map: most are called what
+        // they always were.
+        #expect(renamed > 0, "841 parishes and not one pair alike: the test tests nothing")
+        #expect(Double(renamed) / Double(total) < 0.25, "\(renamed) of \(total) renamed")
+    }
+
+    @Test("A renamed parish keeps its noun and takes a word no first-comer has")
+    func renamingKeepsTheNoun() {
+        #expect(Set(WorldGenerator.qualifiers).isDisjoint(with: WorldGenerator.otherQualifiers))
+        #expect(Set(WorldGenerator.places).isDisjoint(with: WorldGenerator.otherPlaces))
+        #expect(Set(WorldGenerator.otherQualifiers).count == WorldGenerator.otherQualifiers.count)
+        #expect(Set(WorldGenerator.otherPlaces).count == WorldGenerator.otherPlaces.count)
+
+        let generator = WorldGenerator(seed: 42)
+        var seen = 0
+        for q in -14...14 {
+            for r in -14...14 {
+                let coordinate = ChunkCoordinate(q: q, r: r)
+                let chunk = generator.chunk(at: coordinate)
+                let draws = WorldGenerator.nameDraws(seed: 42, biome: chunk.biome, at: coordinate)
+                let noun = WorldGenerator.nouns(for: chunk.biome)[draws.noun]
+                let first = chunk.biome == .village
+                    ? "the \(noun) at \(WorldGenerator.places[draws.second])"
+                    : "\(WorldGenerator.qualifiers[draws.second]) \(noun)"
+                guard !generator.isFirstOfItsName(chunk.biome, atAbsolute: coordinate) else {
+                    #expect(chunk.name == first)
+                    continue
+                }
+                seen += 1
+                #expect(chunk.name != first)
+                #expect(chunk.name.contains(noun))
+                let words = chunk.biome == .village
+                    ? WorldGenerator.otherPlaces : WorldGenerator.otherQualifiers
+                #expect(words.contains { chunk.name.contains($0) }, "\(chunk.name)")
+            }
+        }
+        #expect(seen > 0)
+    }
+
+    @Test("A parish is called the same thing wherever the nest is")
+    func namesDoNotMoveWithTheNest() {
+        let country = WorldGenerator(seed: 808)
+        let moved = WorldGenerator(seed: 808, origin: ChunkCoordinate(q: 5, r: -3))
+        for q in -8...8 {
+            for r in -8...8 {
+                let here = ChunkCoordinate(q: q, r: r)
+                let there = ChunkCoordinate(q: q + 5, r: r - 3)
+                #expect(moved.chunk(at: here).name == country.chunk(at: there).name)
+            }
+        }
+    }
+
     // MARK: - Literals
 
     /// The values that pin the hash down.
@@ -208,7 +294,10 @@ struct WorldGeneratorTests {
         (ChunkCoordinate(q: -1, r: 1), .riverbank, "Old Ford"),
         (ChunkCoordinate(q: -1, r: 0), .riverbank, "Black Carr"),
         (ChunkCoordinate(q: 0, r: -1), .riverbank, "Upper Reach"),
-        (ChunkCoordinate(q: 1, r: -1), .village, "the Gardens at Thornbury"),
+        // "the Gardens at Thornbury" until 2026-12-24, when a parish stopped
+        // being allowed the name of another within six of it. There is one
+        // to the west, and it came first.
+        (ChunkCoordinate(q: 1, r: -1), .village, "the Gardens at Tidmarsh"),
         (ChunkCoordinate(q: 3, r: -2), .village, "the Lime Walk at Belchworth"),
         (ChunkCoordinate(q: -4, r: 5), .village, "the Green at Oakley")
     ]

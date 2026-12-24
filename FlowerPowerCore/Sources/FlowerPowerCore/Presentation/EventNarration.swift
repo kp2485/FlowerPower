@@ -69,6 +69,8 @@ extension SimEvent {
             return "The swarm found a cavity at \(place). It is on the map."
         case .wildColonyLost(let place, let season):
             return "The colony at \(place) did not come through the \(season.rawValue). Its comb is still there."
+        case .wildColonySwarmed(let place):
+            return "The colony at \(place) has thrown a swarm. You can go with it."
         case .wildColonyFaltered(let place):
             return "The colony at \(place) has gone quiet."
         case .wildColonyRecovered(let place):

@@ -90,28 +90,19 @@ public struct SwarmShare: Codable, Equatable, Sendable, Identifiable {
     /// Rebuilds a swarm the engine can found a colony from.
     ///
     /// The bees themselves do not travel — only their number — so they are
-    /// made afresh: adult workers spread across flying ages, and a mated
-    /// queen. Identifiers are placeholders; `Simulation.newGame(fromSwarm:)`
-    /// issues real ones from the new colony's generator.
+    /// made afresh: a mated queen, and adult workers as old as the bees in a
+    /// swarm are measured to be. Identifiers are placeholders;
+    /// `Simulation.newGame(fromSwarm:)` issues real ones from the new
+    /// colony's generator.
+    ///
+    /// They used to be made eighteen to thirty-five days old, which is a
+    /// little older than a real swarm and was enough to kill it: every bee
+    /// died of old age in the same fortnight, before the first brood the
+    /// queen laid had emerged.
     public func departedSwarm() -> DepartedSwarm {
-        let queen = Bee(
-            id: .unassigned, kind: .queen, stage: .adult,
-            daysInStage: 40, vitality: max(0.5, self.queen?.quality ?? 1)
-        )
-        let workers = (0..<workerCount).map { index in
-            Bee(
-                id: .unassigned, kind: .worker, stage: .adult,
-                // Foragers go with a swarm, so these are flying-age bees.
-                daysInStage: 18 + (index * 17) / max(1, workerCount),
-                patriline: UInt8(index % max(1, genetics.patrilines))
-            )
-        }
-        return DepartedSwarm(
-            day: 0,
-            queen: queen,
-            workers: workers,
-            genetics: genetics,
-            honeyCarried: honeyCarried,
+        DepartedSwarm(
+            made: workerCount, day: 0, genetics: genetics, honeyCarried: honeyCarried,
+            queenVitality: max(0.5, self.queen?.quality ?? 1),
             queenNumber: self.queen?.number
         )
     }

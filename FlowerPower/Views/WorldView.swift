@@ -142,7 +142,12 @@ struct WorldView: View {
                         }
 
                         if let site = selectedSite {
-                            SiteCard(site: site) { selectedSiteID = nil }
+                            SiteCard(
+                                site: site,
+                                swarm: snapshot.terrain?.wildSwarm.flatMap {
+                                    $0.chunk == site.chunk ? $0 : nil
+                                }
+                            ) { selectedSiteID = nil }
                         }
 
                         if let chunk = selectedChunk {
@@ -314,6 +319,8 @@ private struct NeighbourCard: View {
 private struct SiteCard: View {
 
     let site: MapSite
+    /// The swarm this colony has thrown, while it is still hanging there.
+    var swarm: MapSwarm?
     var onDismiss: () -> Void
 
     private var roomFraction: Double {
@@ -329,7 +336,7 @@ private struct SiteCard: View {
         }
         switch site.past {
         case .stayedBehind: return "The colony you left here is gone."
-        case .swarm: return "The swarm that settled here is gone."
+        case .swarm, .wildSwarm: return "The swarm that settled here is gone."
         case .died: return "A colony of yours died here."
         case .abandoned: return "You left this nest."
         case nil: return "Empty. A swarm could settle here."
@@ -372,10 +379,27 @@ private struct SiteCard: View {
                 SiteTrait(label: "Warmth", value: site.siteType.insulation, tint: Theme.honey)
                 SiteTrait(label: "Safety", value: site.siteType.defensibility, tint: Theme.healthy)
             }
+            // Not combined with the buttons below: a combined element has
+            // one action, and there are two answers.
+            .accessibilityElement(children: .combine)
+
+            if let swarm {
+                Divider()
+                Label(
+                    swarm.daysLeft <= 0
+                        ? "It has thrown a swarm, which will not hang there another day."
+                        : "It has thrown a swarm. About \(swarm.workers.counted("bee")), hanging there for \(swarm.daysLeft.counted("day")) more.",
+                    systemImage: "bird"
+                )
+                .font(.subheadline)
+                .foregroundStyle(Theme.queen)
+                .fixedSize(horizontal: false, vertical: true)
+
+                WildSwarmActions()
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
-        .accessibilityElement(children: .combine)
     }
 }
 
@@ -778,6 +802,16 @@ private struct WorldMap: View {
                 with: .color(Theme.propolis.opacity(site.colony == nil ? 0.7 : 1)),
                 lineWidth: max(1, layout.radius * (site.colony == nil ? 0.09 : 0.14))
             )
+            // A second ring, in the queen's colour, round a colony whose
+            // swarm is hanging there to be gone with: the one mark on the
+            // map that is asking something.
+            if terrain.wildSwarm?.chunk == site.chunk {
+                context.stroke(
+                    Path(ellipseIn: layout.dot(at: site.cell, fraction: 1.12)),
+                    with: .color(Theme.queen),
+                    lineWidth: max(1.5, layout.radius * 0.12)
+                )
+            }
         }
 
         // What the bees found for themselves. A small upright triangle rather
@@ -1056,7 +1090,9 @@ private struct WorldMap: View {
                 Button {
                     onSelectSite(site)
                 } label: {
-                    Text(Self.label(for: site))
+                    Text(Self.label(
+                        for: site, hasSwarm: terrain.wildSwarm?.chunk == site.chunk
+                    ))
                 }
             }
 
@@ -1106,10 +1142,13 @@ private struct WorldMap: View {
         return colonies + empty
     }
 
-    private static func label(for site: MapSite) -> String {
+    private static func label(for site: MapSite, hasSwarm: Bool = false) -> String {
         let place = "\(site.title), \(site.placeName), "
             + "\(MapDistance.text(metres: site.distanceMetres, direction: site.direction))."
-        if let colony = site.colony { return "\(place) \(colony.summary)" }
+        if let colony = site.colony {
+            return "\(place) \(colony.summary)"
+                + (hasSwarm ? " It has thrown a swarm you could go with." : "")
+        }
         return site.combLeft > 0
             ? "\(place) Empty, with \(site.combLeft.counted("cell")) of old comb."
             : "\(place) An empty cavity."

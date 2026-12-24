@@ -89,7 +89,8 @@ public extension SimEvent {
              .queenMated, .matingFlightFailed, .queenLost, .queenFailing,
              .swarmed, .absconded, .supersededQueen, .layingWorkersAppeared,
              .colonyCollapsed, .swarmPreparing, .swarmAbandoned, .colonyDivided,
-             .swarmSettled, .wildColonyLost, .wildColonyFaltered, .wildColonyRecovered:
+             .swarmSettled, .wildColonyLost, .wildColonyFaltered, .wildColonyRecovered,
+             .wildColonySwarmed:
             return .colony
 
         case .attacked, .attackRepelled, .raidSucceeded, .threatBegan,
@@ -139,6 +140,7 @@ public extension SimEvent {
         case .swarmed: return DigestPhrase("swarm", "swarms")
         case .swarmSettled: return DigestPhrase("swarm settled", "swarms settled")
         case .wildColonyLost: return DigestPhrase("wild colony lost", "wild colonies lost")
+        case .wildColonySwarmed: return DigestPhrase("wild swarm", "wild swarms")
         case .wildColonyFaltered: return DigestPhrase("wild colony quiet", "wild colonies quiet")
         case .wildColonyRecovered: return DigestPhrase("wild colony recovered", "wild colonies recovered")
         case .absconded: return DigestPhrase("absconding", "abscondings")

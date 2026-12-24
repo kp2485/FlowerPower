@@ -22,7 +22,11 @@ colonising, was built on 2026-12-24: following a swarm is a choice of cavity on
 a map that outlives the colony, the colony left behind stays on it with a fate
 each season, and the measurement that came with it found that following a
 swarm, and moving house, had killed every colony that ever did either. See
-"colonising" below.
+"colonising" below. The rest of that phase followed the same day: a colony on
+the map throws a swarm of its own and the player can go with it, which is the
+way back to one they left; a swarm somebody sent turned out to have been dying
+of old age in its third week; and two parishes within reach of each other no
+longer share a name. See "going back" below.
 
 ---
 
@@ -32,7 +36,7 @@ swarm, and moving house, had killed every colony that ever did either. See
 
 | Layer | State |
 |---|---|
-| `FlowerPowerCore` engine | 248 XCTest + 246 Swift Testing, 0 failures (2026-09-12); on macOS, 248 XCTest + 282 Swift Testing, 0 failures (Swift 6.3, 2026-09-14; again under Swift 6.4, 2026-09-15 — which reports the two XCTest bundles separately, 172 + 76); 240 XCTest + 282 Swift Testing, 0 failures (2026-09-15, after geography was removed), with `beesim` byte-identical across that change; 572 in total, 0 failures (2026-09-15, after the world's Phase 1 — 522 → 572), with `beesim` byte-identical across that change too when the world is off; 615 in total, 0 failures (2026-09-16, after the world's Phase 2 — 244 XCTest + 371 Swift Testing, with `CountryTests` and `ScoutingTests` new). Phase 2 is *not* byte-identical with the world off: two of its three foraging corrections change the colony, and what they cost is in the ledger below. 245 XCTest + 489 Swift Testing, 0 failures on Windows (2026-09-24, after the honey-bound corrections, with `HoneyBoundTests` new); 245 XCTest + 629 Swift Testing, 0 failures on macOS (2026-12-24, after the world's Phase 3, with `ColonisingTests` and `ColonisingStoreTests` new and a moved map with a colony on it added to the save-compatibility fixture); byte-identical with the world off |
+| `FlowerPowerCore` engine | 248 XCTest + 246 Swift Testing, 0 failures (2026-09-12); on macOS, 248 XCTest + 282 Swift Testing, 0 failures (Swift 6.3, 2026-09-14; again under Swift 6.4, 2026-09-15 — which reports the two XCTest bundles separately, 172 + 76); 240 XCTest + 282 Swift Testing, 0 failures (2026-09-15, after geography was removed), with `beesim` byte-identical across that change; 572 in total, 0 failures (2026-09-15, after the world's Phase 1 — 522 → 572), with `beesim` byte-identical across that change too when the world is off; 615 in total, 0 failures (2026-09-16, after the world's Phase 2 — 244 XCTest + 371 Swift Testing, with `CountryTests` and `ScoutingTests` new). Phase 2 is *not* byte-identical with the world off: two of its three foraging corrections change the colony, and what they cost is in the ledger below. 245 XCTest + 489 Swift Testing, 0 failures on Windows (2026-09-24, after the honey-bound corrections, with `HoneyBoundTests` new); 245 XCTest + 629 Swift Testing, 0 failures on macOS (2026-12-24, after the world's Phase 3, with `ColonisingTests` and `ColonisingStoreTests` new and a moved map with a colony on it added to the save-compatibility fixture); byte-identical with the world off; 245 XCTest + 652 Swift Testing, 0 failures on macOS (2026-12-24, after wild swarms, with `WildSwarmTests` new and a hanging swarm added to the save-compatibility fixture); byte-identical with the world off and with it on |
 | Xcode targets | All four compile, and the test targets (Xcode 26.5, 2026-09-14; Xcode 27 against the iOS 27 SDK, 2026-09-15, one warning left — see "Xcode 27"). 10 unit tests and 5 UI test runs pass on an iOS 27 simulator. Four tabs since 2026-09-15: Colony, Nest, World, Garden |
 | Swift 6 language mode | Builds clean, complete concurrency checking |
 | Determinism | Byte-identical across processes; three runs diffed |
@@ -1559,6 +1563,96 @@ asked whether it lived. `ColonisingTests` and `AuditRegressionTests` ask now.
   engine's own `ColonyStatus`, and nearly every colony is quiet from autumn to
   spring. A player will read "gone quiet" in October as news, and it is not.
 
+### 2026-12-24 — going back (world, phase 3, the rest)
+
+Items 17 and 20, on the branch `wild-swarms`, the afternoon Phase 3 was
+merged. No save-format version moved; a save from the morning opens with no
+swarm hanging. The record and the table are in `docs/WORLD.md` section 11,
+under "Going back".
+
+**What was built.**
+
+- **Wild colonies swarm.** `WildColonySystem` gives each living colony on the
+  map one day a season, drawn by hash like its fate, and a chance from
+  `WildColonyFates.swarmChance` — a third table in the measured block, counted
+  by `beesim --fates` from the same colonies as the fates. The swarm is a
+  `WildSwarm` on `Terrain.swarmOnOffer`: where, when, how many, whose.
+- **Going with it.** `Simulation.followingWildSwarm(toSiteAt:)` and
+  `wildSwarmSiteOptions()`, `GameStore.followWildSwarm(toSiteAt:)` and
+  `letWildSwarmGo()`. The colony being played stays on the map; the new one
+  keeps the calendar; reach is measured from the colony the swarm left.
+- **Not going with it.** After `swarmLingerDays`, or on "Stay Here", it takes
+  one of the four nearest free cavities to its colony on ground already
+  known. It lifts no fog, so the colony being played is untouched by it.
+- **On the phone.** A row and a card on the Colony tab, the same two buttons
+  on the colony's card in the World tab with a ring round its mark, a reason
+  for the site chooser, one piece of news, one event in the report.
+- **A swarm that is let go on the way never takes the cavity the player
+  chose.** Following a swarm settles whichever other swarm was waiting, and
+  it used to be able to settle it where the player was going.
+- **Made swarms are made of measured bees.** `DepartedSwarm(made:…)`, for a
+  swarm from the map and for one somebody sent, with each worker given the
+  days a real swarm's workers have left.
+- **Names.** `WorldGenerator.name(for:at:)`: a parish whose name an earlier
+  one within six already has takes its second word from a second list.
+
+**What it found.**
+
+- **A swarm somebody sent died in its third week, and always had.** Its bees
+  were made 18 to 35 days old and a summer bee lives 42, so they all went
+  before the first brood emerged. Six made that way were each down to
+  between one bee and six around day twenty.
+  Invisible until the founding fix, because until then every swarm died of
+  something sooner. `SwarmShare.departedSwarm()` had been that way since it
+  was written.
+- **Age is the wrong thing to count in a swarm.** The first re-measure counted
+  how long each bee had been an adult and got 220 days at the top: a spring
+  swarm is partly bees that came through the winter. What decides whether a
+  swarm lives is how long each has left, so that is what is counted.
+- **A word in front of a name is worse than a new name.** Great, Little,
+  King's was built first. In village country, where there are fifty names,
+  six of the seven parishes round a nest wore one, and the World tab's title
+  no longer fitted.
+
+**Measured.** `beesim --fates --trials 400 --site-trials 300`, four times
+over as the swarm columns were added, and every fate, hazard and survival line
+the same each time as the table merged that morning:
+
+- 1,830 first swarms of a season in 2,800 colonies over three years: 482 in
+  spring, 1,346 in summer, 2 in autumn, none in winter. 84 bees at the median.
+- A thriving colony in its first summer swarms 28% of the time; in a later
+  summer 73%, and a quiet one 18%; in a later spring 69% and 25%. By ground it
+  runs from a wood's 10% to a meadow's 81%.
+- The bees in a swarm have from 1 to 31 days left, by twentieths (1, 2, 3,
+  5, 6, 8, 9, 11, 12, 14, 15, 17, 18, 20, 21, 23, 24, 26, 28, 31), counted
+  over 216,916 of them. A summer bee has 42 when she emerges.
+- Nothing else moved. `beesim --trials 100 --days 720 --patches 9 --restock
+  45` and `--days 720 --seed 7 --every 30` are byte-identical to the build
+  merged that morning with the world off, and `--trials 200 … --world` is
+  byte-identical with it on: 78%, 155 of 200, 3.39 swarms, 11.14 parishes
+  known. A trial never leaves a colony behind, so no wild colony swarms in
+  one; and a parish's name is not something the engine reads.
+
+**What to distrust.**
+
+- **How often a player will actually be offered one.** The chances are a wild
+  colony's; whether there is a wild colony alive to swarm is the fate table's
+  business, and that says 66% see a second spring on a meadow and 11% in a
+  wood. Nobody has played a year with a colony left behind and counted.
+- **The swarm on offer is always 84 bees and a standard queen.** It is not the
+  colony's own line, because nothing about that colony's line is kept. Item 19
+  and Phase 4 are where that would change.
+- **A followed swarm is 84 bees and can still die of the ordinary things.**
+  Twelve were run for sixty days with nobody answering for them. Eleven never
+  fell below thirteen adults. One was robbed twice in its fourth week and
+  starved. That is `--follow`'s finding again, not a new one, but nobody has
+  run `--follow` on a swarm from the map.
+- **Walked in a simulator, not on a phone,** like the rest of Phase 3: the
+  row, the card, the chooser, settling, the map after, the map card, staying.
+  The news item and the report line have been read in tests and not seen.
+- **The row for it is a fourth kind of banner on a page that already ran
+  under the tab bar with two.**
+
 ## 3. What is next
 
 ### Immediately, and only on a Mac
@@ -1654,11 +1748,10 @@ started here.
     change to make on its own and re-quote after.
 
 
-17. **Go back to a living wild colony.** `docs/WORLD.md` section 8 has the
-    player returning to the colony they left, or it throwing a swarm of its
-    own. As built the map shows it, says how it is doing, and offers its
-    cavity only once it is dead. This is the first half of several live
-    colonies and should be designed with it.
+17. **~~Go back to a living wild colony.~~ Done on 2026-12-24**, by way of
+    its swarm: a colony on the map throws one and the player can go with it.
+    Section 2 under "going back", and `docs/WORLD.md` section 11. Taking the
+    colony itself up again is still Phase 4's several live colonies.
 18. **Make the parent pay for the swarm.** A swarm is founded with a founding
     colony's stores and the colony it left is charged 0.12 honey a bee, as it
     always was. Charging what a swarm needs — about 0.7 a bee — took the
@@ -1673,9 +1766,15 @@ started here.
     the colony a player stayed with and went on planting for measured 84%.
     Right once the flowers have faded, wrong until then. A second table for a
     colony with a garden in range would do it.
-20. **Lengthen the parish names.** Two parishes on one map can be called
-    Hallowfield. It mattered less when a name was a label on the map than now
-    that a site is named by it.
+20. **~~Lengthen the parish names.~~ Done on 2026-12-24**, without renaming
+    the map: no two parishes within six of each other share a name, and the
+    later of two that would have takes its second word from a second list.
+    Section 2 under "going back".
+
+21. **The Colony tab with three or four decisions open.** Each is a banner
+    and the overview below them runs under the tab bar from the second one
+    on. A swarm from the map is the seventh kind. The overview was built to
+    fit one screen with none.
 
 ### Done since
 
