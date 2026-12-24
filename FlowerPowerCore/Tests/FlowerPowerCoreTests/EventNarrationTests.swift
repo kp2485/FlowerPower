@@ -71,6 +71,7 @@ struct EventNarrationTests {
         .wildColonyLost(place: "Long Covert", during: .winter),
         .wildColonyFaltered(place: "Long Covert"),
         .wildColonyRecovered(place: "Long Covert"),
+        .wildColonySwarmed(place: "Long Covert"),
 
         .starving,
         .winterStoresLow(have: 40, need: 120),

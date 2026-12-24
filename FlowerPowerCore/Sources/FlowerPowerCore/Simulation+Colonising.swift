@@ -149,9 +149,18 @@ extension Simulation {
     /// nobody has been to is marked as found by the swarm's own scouts, who
     /// range further than foragers have reason to.
     ///
-    /// - Parameter includingPresentNest: offers the cavity the colony is in,
-    ///   with its comb. For a colony that has died there.
-    public func siteOptions(includingPresentNest: Bool = false) -> [SiteOption] {
+    /// - Parameters:
+    ///   - includingPresentNest: offers the cavity the colony is in, with its
+    ///     comb. For a colony that has died there.
+    ///   - centre: the parish the swarm is leaving, when it is not the
+    ///     nest's — a swarm from a colony somewhere else on the map. Which
+    ///     cavities are in reach is measured from there. How far away each
+    ///     is said to be is still measured from the nest, as it is on every
+    ///     other screen, and the list is in that order.
+    public func siteOptions(
+        includingPresentNest: Bool = false,
+        from centre: ChunkCoordinate = .origin
+    ) -> [SiteOption] {
         guard let terrain = world.terrain else { return [] }
         let generator = terrain.generator
 
@@ -193,7 +202,7 @@ extension Simulation {
 
         // Every free cavity in range, nearest first, on ground the colony
         // knows and ground it does not.
-        let all = world.freeCavities(known: nil, within: World.swarmRings)
+        let all = world.freeCavities(known: nil, within: World.swarmRings, around: centre)
         let known = all.filter { terrain.hasDiscovered($0.chunk) }
 
         var chosen = Set(known.prefix(Self.nearestSiteOptions).map(\.chunk))
@@ -267,8 +276,24 @@ extension Simulation {
         seed: UInt64,
         keepingCalendar: Bool,
         generation: Int? = nil,
-        queenName: String? = nil
+        queenName: String? = nil,
+        from centre: ChunkCoordinate = .origin
     ) -> Simulation? {
+        // A swarm from a colony on the map that is still hanging when the
+        // player goes somewhere finds its own cavity first. It is dated by a
+        // clock that is about to start again, and it should not be offered
+        // from a nest the player no longer lives in. Any cavity but the one
+        // the player has just chosen.
+        if world.terrain?.swarmOnOffer != nil {
+            var settled = self
+            settled.world.settleWildSwarm(avoiding: chunk)
+            return settled.settling(
+                swarm, at: chunk, startingAt: date, seed: seed,
+                keepingCalendar: keepingCalendar, generation: generation,
+                queenName: queenName, from: centre
+            )
+        }
+
         guard var terrain = world.terrain else { return nil }
 
         // Where they are going.
@@ -281,7 +306,7 @@ extension Simulation {
             feature = terrain.nestFeature
             combLeft = world.hive.comb.builtCells
         } else {
-            guard chunk.centre.metresFromOrigin <= World.swarmRange,
+            guard (chunk.centre - centre.centre).metresFromOrigin <= World.swarmRange,
                   let cavity = terrain.cavity(at: chunk), cavity.isFree
             else { return nil }
             type = cavity.type
@@ -397,6 +422,64 @@ extension Simulation {
     }
 }
 
+// MARK: - Going with a swarm from a colony on the map
+
+extension Simulation {
+
+    /// The swarm one of the colonies on the map has thrown, if it is still
+    /// hanging.
+    public var wildSwarm: WildSwarm? { world.terrain?.swarmOnOffer }
+
+    /// Where the swarm on offer could settle: the cavities in reach of the
+    /// colony it left.
+    public func wildSwarmSiteOptions() -> [SiteOption] {
+        guard let swarm = wildSwarm else { return [] }
+        return siteOptions(from: swarm.chunk)
+    }
+
+    /// The colony that would go with the swarm on offer, at a cavity in
+    /// reach of the colony it came from.
+    ///
+    /// This is the way back to a colony the player left. The colony being
+    /// played stays where it is and goes on the map in its turn, exactly as
+    /// when the player follows a swarm of its own — and a swarm of its own
+    /// that was still waiting is let go first, to find a cavity. The new
+    /// colony keeps the calendar and is the next in the player's line.
+    ///
+    /// The queen is the old colony's daughter line, not a queen the player
+    /// has a record of, so she is the first of a new list.
+    ///
+    /// - Returns: the new colony, or nil if no swarm is on offer or there is
+    ///   no free cavity there in its reach.
+    public func followingWildSwarm(
+        toSiteAt chunk: ChunkCoordinate,
+        startingAt date: Date,
+        seed: UInt64
+    ) -> Simulation? {
+        guard let offer = wildSwarm, chunk != .origin else { return nil }
+
+        // A swarm of this colony's own goes anywhere but where the player
+        // is going, and the one on offer is the one being followed.
+        var leaving = self
+        leaving.releaseLastSwarm(avoiding: chunk)
+        leaving.world.terrain?.swarmOnOffer = nil
+
+        return leaving.settling(
+            offer.departedSwarm(config: config), at: chunk, startingAt: date, seed: seed,
+            keepingCalendar: true, from: offer.chunk
+        )
+    }
+
+    /// Lets the swarm on offer go, to find a cavity of its own now rather
+    /// than when it has hung long enough.
+    ///
+    /// - Returns: the event to tell the player with, if it found one.
+    @discardableResult
+    public mutating func releaseWildSwarm() -> SimEvent? {
+        world.settleWildSwarm()
+    }
+}
+
 // MARK: - Absconding
 
 extension Simulation {
@@ -452,11 +535,15 @@ extension Simulation {
 
     /// Stays with the colony and lets the swarm go, which now means it finds
     /// a cavity of its own and goes on the map.
-    public mutating func releaseLastSwarm() {
+    ///
+    /// - Parameter taken: a cavity it may not have, because the player is on
+    ///   the way to it.
+    public mutating func releaseLastSwarm(avoiding taken: ChunkCoordinate? = nil) {
         guard let swarm = world.lastSwarm else { return }
         world.settleSwarmInTheWild(
             swarm, ids: &ids, config: config,
-            on: clock.day, at: clock.date(atTick: clock.tick)
+            on: clock.day, at: clock.date(atTick: clock.tick),
+            avoiding: taken
         )
         world.lastSwarm = nil
     }

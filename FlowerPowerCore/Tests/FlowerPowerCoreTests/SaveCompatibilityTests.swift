@@ -368,7 +368,13 @@ struct SaveCompatibilityTests {
             "world.terrain.wildColonies[]": [
                 "id", "chunk", "siteType", "state", "origin", "generation", "seasons", "combLeft"
             ],
-            "world.terrain.wildColonies[].chunk": ["q", "r"]
+            "world.terrain.wildColonies[].chunk": ["q", "r"],
+
+            // A swarm from a colony on the map, 2026-12-24. The whole object
+            // arrived at once, behind an optional key that no earlier save
+            // has, so a save with one in it has all of it.
+            "world.terrain.swarmOnOffer": ["colonyID", "chunk", "day", "workers", "generation"],
+            "world.terrain.swarmOnOffer.chunk": ["q", "r"]
         ]
 
         // One bee is one shape wherever it is saved.
@@ -486,6 +492,11 @@ struct SaveCompatibilityTests {
             )
             world.terrain?.fatesSettledThrough = 0
             world.terrain?.fateSeasons = 1
+            // And that colony's swarm, still hanging.
+            world.terrain?.swarmOnOffer = WildSwarm(
+                colonyID: 1, chunk: ChunkCoordinate(q: -1, r: 1), day: day,
+                workers: 80, queenTitle: "Queen I", generation: 2
+            )
             world.exploringToday = true
             world.entranceSealed = true
             world.entranceDecision = true

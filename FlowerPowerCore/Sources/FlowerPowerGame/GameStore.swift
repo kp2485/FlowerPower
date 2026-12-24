@@ -466,6 +466,13 @@ public final class GameStore {
         simulation.siteOptions(includingPresentNest: !snapshot.status.isAlive)
     }
 
+    /// Where the swarm a colony on the map has thrown could settle: the
+    /// cavities in reach of that colony, which need not be in reach of this
+    /// one. Empty when no such swarm is hanging.
+    public func wildSwarmSiteOptions() -> [SiteOption] {
+        simulation.wildSwarmSiteOptions()
+    }
+
     /// What this colony has done for the first time.
     ///
     /// Read straight from the simulation rather than copied into the snapshot:
@@ -618,6 +625,31 @@ public final class GameStore {
         ) else { return false }
         adoptColony(followed)
         return true
+    }
+
+    /// Goes with the swarm a colony on the map has thrown, to a cavity in
+    /// reach of that colony.
+    ///
+    /// The colony being played stays on the map as a colony, the garden
+    /// stays where it was planted, and it is still the day it was.
+    ///
+    /// - Returns: whether there was such a swarm and a free cavity there.
+    @discardableResult
+    public func followWildSwarm(toSiteAt chunk: ChunkCoordinate) -> Bool {
+        takeInOutsideChanges()
+        guard let followed = simulation.followingWildSwarm(
+            toSiteAt: chunk, startingAt: clock(), seed: UInt64.random(in: 1...UInt64.max)
+        ) else { return false }
+        adoptColony(followed)
+        return true
+    }
+
+    /// Stays put. The swarm finds a cavity of its own now, near the colony
+    /// it left, and goes on the map.
+    public func letWildSwarmGo() {
+        takeInOutsideChanges()
+        simulation.releaseWildSwarm()
+        refresh()
     }
 
     /// A new colony on the map the last one lived on, the spring after.

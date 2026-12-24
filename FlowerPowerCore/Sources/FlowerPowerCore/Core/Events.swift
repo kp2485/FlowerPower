@@ -114,6 +114,8 @@ public enum SimEvent: Equatable, Sendable {
     case wildColonyFaltered(place: String)
     /// One that was quiet is flying hard again.
     case wildColonyRecovered(place: String)
+    /// One of them threw a swarm, and the swarm can be gone with.
+    case wildColonySwarmed(place: String)
 }
 
 /// Aggregated outcome of a span of simulated time.
@@ -297,7 +299,7 @@ extension SimEvent {
              .threatBegan, .threatEnded, .swarmPreparing, .swarmAbandoned,
              .postureAdopted, .entranceSealed, .honeyTaken, .fed,
              .combAdded, .colonyDivided, .milestone,
-             .swarmSettled, .wildColonyLost:
+             .swarmSettled, .wildColonyLost, .wildColonySwarmed:
             return true
         }
     }
@@ -331,7 +333,7 @@ extension SimEvent {
         case .queenEmerged, .queenMated, .supersededQueen, .nectarFlowBegan,
              .infectionCleared, .attackRepelled, .queenCellStarted:
             return .notable
-        case .swarmSettled, .wildColonyLost:
+        case .swarmSettled, .wildColonyLost, .wildColonySwarmed:
             // News from somewhere else. Never a warning: nothing the player
             // can do about it, and nothing wrong with the colony they have.
             return .notable

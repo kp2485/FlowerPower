@@ -103,6 +103,34 @@ struct StoreAuditTests {
         #expect(ColonyNews.between(before: before, after: after)?.identifier == "swarm-10")
     }
 
+    @Test("A swarm from a colony on the map is news once, and only to a colony that is alive")
+    func wildSwarmNews() {
+        let quiet = ColonyNews.Facts(status: .steady, day: 100)
+        var thrown = ColonyNews.Facts(status: .steady, day: 101)
+        thrown.wildSwarmDay = 101
+        thrown.wildSwarmPlace = "Long Covert"
+
+        let news = ColonyNews.all(before: quiet, after: thrown)
+        #expect(news.map(\.identifier) == ["wild-swarm-101"])
+        #expect(news.first?.body.contains("Long Covert") == true)
+
+        // Still hanging the next day: nothing more to say.
+        var later = thrown
+        later.day = 102
+        #expect(ColonyNews.all(before: thrown, after: later).isEmpty)
+
+        // A second swarm is a second piece of news.
+        var another = later
+        another.wildSwarmDay = 140
+        #expect(ColonyNews.all(before: later, after: another).map(\.identifier) == ["wild-swarm-140"])
+
+        // A colony that has died is being asked something bigger.
+        var dead = ColonyNews.Facts(status: .collapsed, day: 101)
+        dead.wildSwarmDay = 101
+        let gone = ColonyNews.Facts(status: .collapsed, day: 100)
+        #expect(!ColonyNews.all(before: gone, after: dead).contains { $0.identifier.hasPrefix("wild-swarm") })
+    }
+
     @Test("A catch-up off the main actor lands exactly the colony one on it would")
     func backgroundCatchUpMatches() async {
         let simulation = Simulation.newGame(

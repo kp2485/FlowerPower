@@ -804,12 +804,112 @@ thing this phase does to a colony whose player never leaves it. Run twice and
 diffed. With the world off the engine is byte-identical to the commit
 before this phase: 78% of 100 either way, and one colony traced for two years.
 
-**Not done.** Going back to a *living* wild colony: the map shows it and its
-cavity is not offered while it lives, but there is no way yet to take it up
-again, or to have it throw a swarm of its own. Several live colonies is still
-Phase 4. And two parishes can share a name — the generator's word lists are
-short — which matters more now that a site is named by its parish; the chooser
-gives the direction and the distance beside it, and the lists want lengthening.
+**Going back, the same day.** Section 8 has the player returning to a colony
+they left, "or it throwing a swarm of its own". The second is what was built,
+and it is the first by another road: a colony on the map cannot be taken up
+again, because nobody has been counting its bees, but when it swarms the swarm
+is a fresh start like any other and the player can go with it.
+
+A living colony on the map has one day a season on which it may swarm. The
+swarm hangs where it left for `swarmLingerDays`, on offer: a row on the Colony
+tab, a card on the colony's mark on the map, one piece of news. Going with it
+is following a swarm — the colony being played stays on the map as a colony,
+the new one keeps the calendar and is the next in the player's line — at any
+free cavity within a swarm's flight of the colony it came from. Staying, or
+doing nothing for forty-five days, sends it to one of the four nearest free
+cavities to that colony.
+
+How often is counted, like the fates and beside them: `beesim --fates` now
+writes down whether each colony swarmed in each season it began alive, on what
+day, with how many bees, and how long each of those bees had left. The share
+that threw at least one swarm, by what the colony was when the season began:
+
+| | First summer, thriving | Later springs, thriving / quiet | Later summers, thriving / quiet |
+|---|---|---|---|
+| Meadow | 45% | — / 40% | 81 / 36% |
+| Hedgerow | 31% | — / 17% | 64 / 10% |
+| Woodland | 10% | — / 14% | — / — |
+| Riverbank | 30% | — / 25% | 77 / 16% |
+| Farmland | 29% | — / 21% | 77 / — |
+| Village | 28% | — / 24% | 68 / 14% |
+| Heath | 19% | — / 19% | 64 / — |
+| Every ground | 28% | 69 / 25% | 73 / 18% |
+
+A dash is a row fewer than forty colonies were counted for, which takes its
+number from the next row that was, in the order the fates do: almost nothing
+is thriving at the start of spring, and almost nothing lives to a second
+summer in a wood. No colony swarms in its first spring and none in winter; two
+of 1,830 did in autumn, and the engine gives autumn no days to do it on. Four
+fifths of the spring swarms left between day 49 and day 84 of the season, and
+four fifths of the summer ones between day 8 and day 37, which are the windows
+a wild colony's day is drawn from. A swarm was 84 bees at the median.
+
+Seven things about it are decisions and not consequences.
+
+1. *The colony that swarms is not changed by it.* The fate table was counted
+   from colonies that swarmed whenever the engine swarmed them, so what
+   swarming does to a colony's season is already in the odds. Marking it down
+   as well would charge it twice.
+2. *The swarm settles on ground already known, and lifts no fog.* A swarm of
+   the player's own that nobody follows goes somewhere new and makes it known.
+   This one must not: it is the one thing a wild colony does that puts
+   something on the map, and if it also revealed country it would be changing
+   the forage of the colony being played, and every number measured on one.
+3. *One on offer at a time.* A second colony swarming settles the first one's
+   swarm, as the player's own second swarm does.
+4. *Never in the season a colony went on the map.* The colony a player has
+   just left has only just swarmed.
+5. *Reach is measured from the colony the swarm left; distance is said from
+   the nest.* The first is where the bees are. The second is what every other
+   screen says.
+6. *The queen is nobody the player has a record of,* so she is the first of a
+   new list, in a colony that is the next of theirs.
+7. *Seasons a new colony skips throw no swarms.* Beginning again rolls the
+   fates for what is left of the year and nothing else.
+
+It is on the phone only: no watch page, no widget, no button on the
+notification.
+
+**And one more finding of the same kind as the last: a swarm that was made
+rather than counted out of a colony died.** A swarm somebody sent crosses as a
+number of bees, and the bees were made eighteen to thirty-five days old.
+Summer bees live forty-two. So every one of them died of old age inside three
+weeks, and brood takes three weeks: six colonies founded that way were each
+down to between one bee and six around day twenty, and the game calls a colony
+of one dead. Nobody could have seen it before the founding fix above, because
+before it every swarm died of something sooner. The engine's own swarms are
+old bees too — they are its oldest — but not all of an age, and that is the
+whole of the difference. So `--fates` counts how many days each bee in a swarm
+has left, and a made swarm is now made from that: from one day to thirty-one,
+by twentieths of the swarm from those with least to those with most, and half
+of them with fourteen or fewer. Days left and not age, because a spring swarm
+is partly bees that came through the winter, seven months old with a fortnight
+in them. Six swarms from the map, each followed to the roomiest cavity and to
+the nearest with nobody answering for them: eleven of the twelve never fell
+below thirteen adults in sixty days. The twelfth came through the gap with
+thirteen, had brood emerging two days later, and was then robbed twice and
+starved, which is a thing that happens to a small colony and not this. And
+`WildSwarmTests` and `ColonisingStoreTests` now ask that of a swarm from the
+map and of a swarm somebody sent, on every day of two months and not only the
+last.
+
+**Names.** Two parishes within six of each other no longer share one. There
+are eighty names to a kind of ground and fifty to a village, a map is a
+hundred parishes and more, and a site is named by its parish: the first
+simulator walk of the swarm above offered two cavities at "the Almshouses at
+Nettlebed". A parish that would have the name of an earlier one within reach
+— earlier by `q` and then `r`, in the country's own coordinates — keeps its
+noun and takes its other word from a second list the first never uses, the
+first of six choices of its own that no earlier renamed parish within reach
+ended up with. So the first of any group keeps its name, which is four
+parishes in five on the seeds counted; nothing is saved by name; and the
+names are a function of the seed and the place as they always were. A word in
+front of the old name — Great, Little, King's — was tried first and thrown
+out on sight: in village country six of the seven parishes round a nest had
+one.
+
+**Not done.** Several live colonies is still Phase 4: there is one colony the
+player lives in, and the rest are a state and a season's odds.
 
 **And two things the founding fix leaves owing.** The stores a swarm is
 founded with are not taken from the colony it left: the parent still pays

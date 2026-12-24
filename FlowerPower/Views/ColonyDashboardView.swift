@@ -692,6 +692,7 @@ enum DecisionKind: String, Identifiable, Hashable {
     case threat
     case swarm
     case departed
+    case wildSwarm
     case entrance
     case feed
     case scout
@@ -703,6 +704,7 @@ enum DecisionKind: String, Identifiable, Hashable {
         case .threat: return "At the Nest"
         case .swarm: return "Swarming"
         case .departed: return "A Swarm Has Left"
+        case .wildSwarm: return "A Swarm to Go With"
         case .entrance: return "The Entrance"
         case .feed: return "Short for Winter"
         case .scout: return "Scouts"
@@ -727,10 +729,26 @@ private struct DecisionRows: View {
             threatRow
             swarmRow
             departedRow
+            wildSwarmRow
             entranceRow
             feedRow
             scoutRow
         }
+    }
+
+    /// A colony on the map has thrown a swarm, and it can be gone with.
+    private var wildSwarmRow: DecisionRow? {
+        guard let swarm = snapshot.terrain?.wildSwarm else { return nil }
+        return DecisionRow(
+            kind: .wildSwarm,
+            title: "A swarm from \(swarm.placeName)",
+            detail: swarm.daysLeft <= 0
+                ? "go with it today, or stay"
+                : "go with it or stay · \(days(swarm.daysLeft))",
+            symbolName: "bird",
+            tint: Theme.queen,
+            open: $open
+        )
     }
 
     private var threatRow: DecisionRow? {
@@ -941,6 +959,7 @@ private struct DecisionSheet: View {
         case .threat: threatCard
         case .swarm: swarmCard
         case .departed: departedCard
+        case .wildSwarm: wildSwarmCard
         case .entrance: entranceCard
         case .feed: feedCard
         case .scout: scoutCard
@@ -969,6 +988,15 @@ private struct DecisionSheet: View {
     private var departedCard: some View {
         if let departed = snapshot.departedSwarm {
             DepartedSwarmCard(swarm: departed)
+        } else {
+            Answered()
+        }
+    }
+
+    @ViewBuilder
+    private var wildSwarmCard: some View {
+        if let swarm = snapshot.terrain?.wildSwarm {
+            WildSwarmCard(swarm: swarm)
         } else {
             Answered()
         }

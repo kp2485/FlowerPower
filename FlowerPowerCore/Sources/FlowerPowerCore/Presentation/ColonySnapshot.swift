@@ -540,6 +540,7 @@ public struct MapColony: Codable, Equatable, Sendable, Identifiable {
         switch origin {
         case .stayedBehind: who = "The colony you left"
         case .swarm: who = "A swarm you let go"
+        case .wildSwarm: who = "A swarm from a colony of yours"
         case .died, .abandoned: who = "A colony"
         }
         let age = seasons == 0
@@ -549,6 +550,55 @@ public struct MapColony: Codable, Equatable, Sendable, Identifiable {
         case .thriving: return "\(who), \(age). Flying hard."
         case .quiet: return "\(who), \(age). Alive, and quiet."
         case .gone: return "\(who). Gone."
+        }
+    }
+}
+
+/// A swarm a colony on the map has thrown, as the interface shows it.
+public struct MapSwarm: Codable, Equatable, Sendable {
+
+    /// The parish it is hanging in, which is the one it left.
+    public let chunk: ChunkCoordinate
+    public let placeName: String
+    public let distanceMetres: Double
+    public let direction: String?
+    /// The day it left, by the colony's clock. What tells one swarm from
+    /// the next.
+    public let day: Int
+    /// How long before it goes to find a cavity of its own.
+    public let daysLeft: Int
+    public let workers: Int
+    /// The queen the player last knew in the colony it came from.
+    public let queenTitle: String?
+    /// How the colony it left came to be on the map.
+    public let parent: WildColony.Origin?
+
+    public init(
+        chunk: ChunkCoordinate,
+        placeName: String,
+        day: Int,
+        daysLeft: Int,
+        workers: Int,
+        queenTitle: String?,
+        parent: WildColony.Origin?
+    ) {
+        self.chunk = chunk
+        self.placeName = placeName
+        self.distanceMetres = chunk.centre.metresFromOrigin
+        self.direction = HexCoordinate.origin.direction(to: chunk.centre)
+        self.day = day
+        self.daysLeft = max(0, daysLeft)
+        self.workers = workers
+        self.queenTitle = queenTitle
+        self.parent = parent
+    }
+
+    /// Whose swarm it is, for a heading's second line.
+    public var source: String {
+        switch parent {
+        case .stayedBehind: return "From the colony you left at \(placeName)"
+        case .swarm: return "From the swarm you let go, at \(placeName)"
+        case .wildSwarm, .died, .abandoned, nil: return "From the colony at \(placeName)"
         }
     }
 }
@@ -611,6 +661,10 @@ public struct TerrainSummary: Codable, Equatable, Sendable {
     /// The colonies among them, for anything that only wants those.
     public var colonies: [MapSite] { sites.filter { $0.colony != nil } }
 
+    /// A swarm one of them has thrown, while it is still hanging. Optional,
+    /// so a summary written before there were such swarms still reads.
+    public let wildSwarm: MapSwarm?
+
     public init(
         home: Chunk,
         neighbours: [Chunk],
@@ -622,8 +676,10 @@ public struct TerrainSummary: Codable, Equatable, Sendable {
         scoutsDaysRemaining: Int? = nil,
         nestFeature: SiteFeature? = nil,
         sites: [MapSite] = [],
-        origin: ChunkCoordinate = .origin
+        origin: ChunkCoordinate = .origin,
+        wildSwarm: MapSwarm? = nil
     ) {
+        self.wildSwarm = wildSwarm
         self.nestFeature = nestFeature
         self.sites = sites
         self.origin = origin
@@ -1103,7 +1159,18 @@ extension Simulation {
             scoutsDaysRemaining: scoutsDaysRemaining,
             nestFeature: terrain.nestFeature,
             sites: mapSites(terrain),
-            origin: terrain.origin
+            origin: terrain.origin,
+            wildSwarm: terrain.swarmOnOffer.map { swarm in
+                MapSwarm(
+                    chunk: swarm.chunk,
+                    placeName: terrain.generator.chunk(at: swarm.chunk).name,
+                    day: swarm.day,
+                    daysLeft: config.swarmLingerDays - (day - swarm.day),
+                    workers: swarm.workers,
+                    queenTitle: swarm.queenTitle,
+                    parent: terrain.wildColonies.first { $0.id == swarm.colonyID }?.origin
+                )
+            }
         )
     }
 

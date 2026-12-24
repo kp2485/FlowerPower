@@ -78,6 +78,10 @@ public struct Terrain: Codable, Equatable, Sendable {
     /// keeps one season's draw from repeating the last colony's.
     public var fateSeasons: Int
 
+    /// A swarm one of the colonies on the map has thrown, which the player
+    /// may go with. One at a time: a second settles the first.
+    public var swarmOnOffer: WildSwarm?
+
     public init(
         seed: UInt64,
         home: ChunkCoordinate = .origin,
@@ -96,6 +100,7 @@ public struct Terrain: Codable, Equatable, Sendable {
         self.nextWildColonyID = 1
         self.fatesSettledThrough = nil
         self.fateSeasons = 0
+        self.swarmOnOffer = nil
     }
 
     /// Decoded by hand for the reason `World` is: everything under
@@ -120,6 +125,7 @@ public struct Terrain: Codable, Equatable, Sendable {
         nextWildColonyID = max(stored, (wildColonies.map(\.id).max() ?? 0) + 1)
         fatesSettledThrough = try container.decodeIfPresent(Int.self, forKey: .fatesSettledThrough)
         fateSeasons = max(0, try container.decodeIfPresent(Int.self, forKey: .fateSeasons) ?? 0)
+        swarmOnOffer = try container.decodeIfPresent(WildSwarm.self, forKey: .swarmOnOffer)
     }
 
     /// The generator this terrain's country comes out of.
@@ -359,6 +365,9 @@ public struct Terrain: Codable, Equatable, Sendable {
 
         for index in wildColonies.indices {
             wildColonies[index].chunk = moved(wildColonies[index].chunk)
+        }
+        if let swarm = swarmOnOffer {
+            swarmOnOffer?.chunk = moved(swarm.chunk)
         }
 
         home = .origin

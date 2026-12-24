@@ -35,6 +35,9 @@ struct SiteChooserView: View {
         case relocating
         /// A swarm somebody sent is being settled.
         case adoptingSwarm
+        /// A colony on the map has thrown a swarm and the player is going
+        /// with it.
+        case followingWildSwarm
     }
 
     let reason: Reason
@@ -154,6 +157,7 @@ struct SiteChooserView: View {
         case .afterCollapse: return "Begin Again"
         case .relocating: return "Move the Hive"
         case .adoptingSwarm: return "Settle the Swarm"
+        case .followingWildSwarm: return "Go With the Swarm"
         }
     }
 
@@ -195,6 +199,13 @@ struct SiteChooserView: View {
                 Text("Somewhere for the swarm to live.")
                     .font(.title3.weight(.semibold))
                 Text("You go with them. The colony you have now stays where it is and carries on without you, and you will see it on the map.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+
+            case .followingWildSwarm:
+                Text("Their scouts are out looking at cavities.")
+                    .font(.title3.weight(.semibold))
+                Text("These are the cavities in reach of the colony the swarm left, measured from the nest you are in now. You go with them: the colony you have stays where it is and carries on without you, and the garden stays where it is planted.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -276,6 +287,7 @@ private struct SiteOptionRow: View {
             switch option.past {
             case .stayedBehind: notes.append("The colony you left here did not last.")
             case .swarm: notes.append("A swarm you let go lived here.")
+            case .wildSwarm: notes.append("A swarm from a colony of yours lived here.")
             case .died: notes.append("A colony of yours died here.")
             case .abandoned: notes.append("You left this nest once.")
             case nil: break
