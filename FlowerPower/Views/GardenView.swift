@@ -467,7 +467,9 @@ struct PhotoThumbnail: View {
         // Measured rather than assumed. Every thumbnail used to be fetched
         // at 400 pixels: enough for a tile, a third of what the detail
         // sheet's full-width square draws on a 3× screen.
-        .onGeometryChange(for: CGFloat.self) { proxy in
+        // The scale is captured by value: the measuring closure is
+        // `Sendable` and may not reach back into the view for it.
+        .onGeometryChange(for: CGFloat.self) { [displayScale] proxy in
             max(proxy.size.width, proxy.size.height) * displayScale
         } action: { pixels in
             side = pixels
