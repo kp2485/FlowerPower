@@ -41,6 +41,43 @@ public struct Terrain: Codable, Equatable, Sendable {
     /// the garden must never do.
     public var gardenRings: Int
 
+    // MARK: Colonising
+
+    /// Which parish of the country the nest is standing in.
+    ///
+    /// The nest is always `HexCoordinate.origin` and every coordinate in the
+    /// save is measured from it. The country is not: it is a function of the
+    /// seed and of where on it something is. This is the difference between
+    /// the two — how far, in whole parishes, the nest has moved from where the
+    /// first colony on this map was founded. `generator` hands it on, and
+    /// `recentre(on:)` is the only thing that changes it.
+    public var origin: ChunkCoordinate
+
+    /// What the nest is in, when the ground decided it: the hollow oak, the
+    /// church wall. Nil for a nest whose site was chosen from a list, which
+    /// is every first colony.
+    public var nestFeature: SiteFeature?
+
+    /// Colonies the player is not living in, and the cavities they left.
+    /// Oldest first; an array for the reason `discovered` is one.
+    public var wildColonies: [WildColony]
+
+    /// The number the next recorded colony takes. Counted rather than derived
+    /// from the list, so pruning an old record can never hand its number —
+    /// and with it its fate draws — to a new colony.
+    public var nextWildColonyID: Int
+
+    /// The season, counted from the clock's own day zero, up to which the
+    /// wild colonies' fates have been drawn. Nil until `WildColonySystem`
+    /// first sees the map, which is how a save from before Phase 3 starts
+    /// counting from today rather than from the day it was founded.
+    public var fatesSettledThrough: Int?
+
+    /// How many seasons of fates have been drawn on this map, ever. The
+    /// clock starts again with each colony and this does not, so it is what
+    /// keeps one season's draw from repeating the last colony's.
+    public var fateSeasons: Int
+
     public init(
         seed: UInt64,
         home: ChunkCoordinate = .origin,
@@ -53,10 +90,40 @@ public struct Terrain: Codable, Equatable, Sendable {
         // the six around it; that much is known before the first bee flies.
         self.discovered = discovered ?? ([home] + home.neighbours)
         self.gardenRings = max(1, gardenRings)
+        self.origin = .origin
+        self.nestFeature = nil
+        self.wildColonies = []
+        self.nextWildColonyID = 1
+        self.fatesSettledThrough = nil
+        self.fateSeasons = 0
+    }
+
+    /// Decoded by hand for the reason `World` is: everything under
+    /// "Colonising" arrived after the first save with a terrain in it, and a
+    /// synthesised decoder throws on a key that is not there. The first four
+    /// keys have been in every terrain ever written.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        seed = try container.decode(UInt64.self, forKey: .seed)
+        home = try container.decode(ChunkCoordinate.self, forKey: .home)
+        discovered = try container.decode([ChunkCoordinate].self, forKey: .discovered)
+        gardenRings = max(1, try container.decode(Int.self, forKey: .gardenRings))
+
+        origin = try container.decodeIfPresent(ChunkCoordinate.self, forKey: .origin) ?? .origin
+        nestFeature = try container.decodeIfPresent(SiteFeature.self, forKey: .nestFeature)
+        wildColonies = try container.decodeIfPresent(
+            [WildColony].self, forKey: .wildColonies
+        ) ?? []
+        // A backup is a file somebody can be sent. A counter behind the list
+        // it counts would give two colonies one number.
+        let stored = try container.decodeIfPresent(Int.self, forKey: .nextWildColonyID) ?? 1
+        nextWildColonyID = max(stored, (wildColonies.map(\.id).max() ?? 0) + 1)
+        fatesSettledThrough = try container.decodeIfPresent(Int.self, forKey: .fatesSettledThrough)
+        fateSeasons = max(0, try container.decodeIfPresent(Int.self, forKey: .fateSeasons) ?? 0)
     }
 
     /// The generator this terrain's country comes out of.
-    public var generator: WorldGenerator { WorldGenerator(seed: seed) }
+    public var generator: WorldGenerator { WorldGenerator(seed: seed, origin: origin) }
 
     /// The home chunk, drawn.
     public var homeChunk: Chunk { generator.chunk(at: home) }
@@ -164,5 +231,137 @@ public struct Terrain: Codable, Equatable, Sendable {
 
     public func hasDiscovered(_ chunk: ChunkCoordinate) -> Bool {
         discovered.contains(chunk)
+    }
+
+    // MARK: - Colonies on the map
+
+    /// How many records of dead colonies the map keeps. A cavity whose record
+    /// is dropped goes back to being whatever the ground says it is.
+    public static let goneColonyLimit = 24
+
+    /// Colonies still alive, oldest first.
+    public var livingColonies: [WildColony] { wildColonies.filter(\.isAlive) }
+
+    /// Whatever is recorded at a parish: a colony living there, or the cavity
+    /// one left. The newest record wins, which is the one that is true now.
+    public func colony(at chunk: ChunkCoordinate) -> WildColony? {
+        wildColonies.last { $0.chunk == chunk }
+    }
+
+    /// Puts a colony on the map and hands back the record.
+    ///
+    /// Anything already recorded at that parish is replaced: a cavity holds
+    /// one colony, and a swarm that settles where another died is the colony
+    /// there now.
+    @discardableResult
+    public mutating func record(
+        at chunk: ChunkCoordinate,
+        siteType: HiveLocationType,
+        feature: SiteFeature?,
+        state: WildColonyState,
+        origin: WildColony.Origin,
+        queenTitle: String? = nil,
+        generation: Int = 1,
+        combLeft: Int = 0
+    ) -> WildColony {
+        wildColonies.removeAll { $0.chunk == chunk }
+        let colony = WildColony(
+            id: nextWildColonyID, chunk: chunk, siteType: siteType, feature: feature,
+            state: state, origin: origin, queenTitle: queenTitle,
+            generation: generation, combLeft: combLeft
+        )
+        nextWildColonyID += 1
+        wildColonies.append(colony)
+        pruneGoneColonies()
+        return colony
+    }
+
+    /// Forgets whatever is recorded at a parish. For the cavity a colony is
+    /// about to move into.
+    public mutating func clearRecord(at chunk: ChunkCoordinate) {
+        wildColonies.removeAll { $0.chunk == chunk }
+    }
+
+    /// Drops the oldest records of dead colonies past the limit. Living ones
+    /// are never dropped.
+    mutating func pruneGoneColonies() {
+        let gone = wildColonies.filter { !$0.isAlive }
+        guard gone.count > Self.goneColonyLimit else { return }
+        let dropped = Set(gone.prefix(gone.count - Self.goneColonyLimit).map(\.id))
+        wildColonies.removeAll { dropped.contains($0.id) }
+    }
+
+    // MARK: - Sites
+
+    /// A cavity a colony could live in, with what the map knows about it.
+    public struct Cavity: Equatable, Sendable {
+        public let chunk: ChunkCoordinate
+        public let type: HiveLocationType
+        public let feature: SiteFeature?
+        /// Drawn comb a dead colony left there.
+        public let combLeft: Int
+        /// The colony living in it, if one is.
+        public let occupant: WildColony?
+
+        public var isFree: Bool { occupant == nil }
+    }
+
+    /// The cavity in a parish, if there is one.
+    ///
+    /// A record comes first and the ground second. Where a colony has lived,
+    /// the cavity is what that colony lived in — which for a player's first
+    /// nest is the site they chose from a list, whatever the generator would
+    /// have put there — and where none has, it is whatever the seed says.
+    public func cavity(at chunk: ChunkCoordinate) -> Cavity? {
+        if let record = colony(at: chunk) {
+            return Cavity(
+                chunk: chunk, type: record.siteType, feature: record.feature,
+                combLeft: record.isAlive ? 0 : record.combLeft,
+                occupant: record.isAlive ? record : nil
+            )
+        }
+        guard let site = generator.site(in: chunk) else { return nil }
+        return Cavity(
+            chunk: chunk, type: site.type, feature: site.feature, combLeft: 0, occupant: nil
+        )
+    }
+
+    // MARK: - Moving the nest
+
+    /// Makes a parish the one the nest is in.
+    ///
+    /// The nest is the origin; that is the rule everything else in the engine
+    /// is written to. So the colony does not move across the map — the map
+    /// moves under the colony, by a whole number of parishes, which is the
+    /// one kind of move that leaves the lattice exactly where it was. Every
+    /// recorded coordinate is shifted the same way, `origin` remembers how
+    /// far the nest has come, and the generator, told that, goes on drawing
+    /// the same oak in the same wood.
+    ///
+    /// Patches are not here to be moved: they belong to the `World`, and
+    /// `Simulation` shifts their cells by the same parish in the same breath.
+    ///
+    /// The new home and the six round it go to the front of `discovered` —
+    /// a swarm's scouts have been over that much, exactly as a founding
+    /// swarm's have — and the garden starts again at one ring, because the
+    /// garden is the ground beside the nest and this is new ground.
+    public mutating func recentre(on chunk: ChunkCoordinate) {
+        guard chunk != .origin else { return }
+
+        func moved(_ place: ChunkCoordinate) -> ChunkCoordinate {
+            ChunkCoordinate(q: place.q - chunk.q, r: place.r - chunk.r)
+        }
+
+        origin = ChunkCoordinate(q: origin.q + chunk.q, r: origin.r + chunk.r)
+
+        let doorstep = [ChunkCoordinate.origin] + ChunkCoordinate.origin.neighbours
+        discovered = doorstep + discovered.map(moved).filter { !doorstep.contains($0) }
+
+        for index in wildColonies.indices {
+            wildColonies[index].chunk = moved(wildColonies[index].chunk)
+        }
+
+        home = .origin
+        gardenRings = 1
     }
 }

@@ -102,6 +102,18 @@ public enum SimEvent: Equatable, Sendable {
     /// The colony did something for the first time. Emitted by
     /// `MilestoneSystem`, once per milestone per colony, for ever.
     case milestone(Milestone)
+
+    // The colonies on the map. Places are names rather than coordinates:
+    // an event is something a player is told, and a coordinate measured from
+    // the nest stops being true the day the nest moves.
+    /// A swarm nobody followed found a cavity of its own.
+    case swarmSettled(place: String)
+    /// A colony the player is not living in died.
+    case wildColonyLost(place: String, during: Season)
+    /// One that was thriving is not.
+    case wildColonyFaltered(place: String)
+    /// One that was quiet is flying hard again.
+    case wildColonyRecovered(place: String)
 }
 
 /// Aggregated outcome of a span of simulated time.
@@ -272,6 +284,10 @@ extension SimEvent {
         // report told them.
         case .patchOutOfBloom:
             return false
+        // A colony the player is not living in changing its luck is worth a
+        // glance at the map and not a line in the report. Its death is.
+        case .wildColonyFaltered, .wildColonyRecovered:
+            return false
         case .queenCellStarted, .queenEmerged, .queenMated, .matingFlightFailed,
              .queenLost, .queenFailing, .swarmed, .absconded, .supersededQueen,
              .layingWorkersAppeared, .colonyCollapsed, .combLost,
@@ -280,7 +296,8 @@ extension SimEvent {
              .attacked, .attackRepelled, .raidSucceeded, .winterStoresLow,
              .threatBegan, .threatEnded, .swarmPreparing, .swarmAbandoned,
              .postureAdopted, .entranceSealed, .honeyTaken, .fed,
-             .combAdded, .colonyDivided, .milestone:
+             .combAdded, .colonyDivided, .milestone,
+             .swarmSettled, .wildColonyLost:
             return true
         }
     }
@@ -313,6 +330,10 @@ extension SimEvent {
             return .notable
         case .queenEmerged, .queenMated, .supersededQueen, .nectarFlowBegan,
              .infectionCleared, .attackRepelled, .queenCellStarted:
+            return .notable
+        case .swarmSettled, .wildColonyLost:
+            // News from somewhere else. Never a warning: nothing the player
+            // can do about it, and nothing wrong with the colony they have.
             return .notable
         default:
             return .routine

@@ -65,12 +65,25 @@ struct ContentView: View {
                 // here rather than to a colony nobody picked.
                 FirstRunView()
             } else if store.isCollapsed {
-                NewColonyView(
-                    reason: .afterCollapse,
-                    epitaph: store.snapshot.epitaph
-                ) { site in
-                    store.startNewGame(at: HiveLocation(type: site))
-                    selection = .colony
+                let options = store.siteOptions()
+                if options.isEmpty {
+                    // No map to begin again on: a save from before the world.
+                    NewColonyView(
+                        reason: .afterCollapse,
+                        epitaph: store.snapshot.epitaph
+                    ) { site in
+                        store.startNewGame(at: HiveLocation(type: site))
+                        selection = .colony
+                    }
+                } else {
+                    SiteChooserView(
+                        reason: .afterCollapse,
+                        options: options,
+                        epitaph: store.snapshot.epitaph
+                    ) { site in
+                        store.beginAgain(atSiteAt: site.chunk)
+                        selection = .colony
+                    }
                 }
             } else {
                 tabs

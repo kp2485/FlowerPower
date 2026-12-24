@@ -637,8 +637,187 @@ pins `wildPatchDensity = 0`, because it is about mite dynamics on a known
 colony; the finding — **wild forage brings varroa on sooner** — is real and has
 not been measured at any scale beyond that one test.
 
-**Phase 3 — colonising.** Following a swarm to a site on the map; wild
-colonies with seasonal fates; going back; the garden left behind.
+**Phase 3 — colonising. Built 2026-12-24.** Following a swarm, beginning again
+after a colony dies, absconding and taking in a swarm somebody sent are all now
+a choice of *site*: a cavity the ground actually has, in a named parish, at a
+distance and in a direction. The map persists across every colony. The colony
+that stays goes on it as a wild colony with a state — thriving, quiet, gone —
+and is given a fate at the turn of each season from a table `beesim --fates`
+measures on the real engine. A dead colony leaves its cavity and its comb, and
+a swarm that settles there starts with the comb. The garden stays where it was
+planted. A swarm nobody follows finds itself a cavity on ground the colony
+does not know, and the ground is known by that. The package half is tested
+(`ColonisingTests`, `ColonisingStoreTests`); the app half has been walked in
+an iOS 27 simulator — follow, the map afterwards, a death, begin again — and
+not on a phone.
+
+Nine deviations from this document, each deliberate:
+
+- **One cavity to a parish, at its centre**, where section 5 has features on
+  cells and "none, one or two sites". The nest is always at the origin and
+  every distance in the engine is measured from it, so a move has to be a
+  translation of the whole map that puts a parish centre back on the origin.
+  Parish centres are a lattice; a cavity on any other cell would leave the
+  new nest off-centre in its own home ground and the garden ring straddling
+  two biomes. `Biome.siteChance` runs from 45% of meadow parishes to 80% of
+  woodland ones, and twelve `SiteFeature`s — the hollow oak, the church wall,
+  the old sett — each yield one of the ten `HiveLocationType`s.
+- **The map re-centres; the nest does not move.** `Terrain.origin` records how
+  far the nest is from where the map began and `WorldGenerator` hashes
+  absolute coordinates, so the same parish is the same parish from anywhere.
+  Everything that already assumed the nest was at the origin — foraging, the
+  garden, the World tab — is untouched. `ColonisingTests` pins the
+  translation: biome, name, cavity and every hedge, cell for cell.
+- **A fate is a hash, not a roll.** It is drawn from the world's seed, the
+  colony's number and how many seasons the map has seen, never from the
+  colony's random stream. A colony with five wild colonies on its map lives
+  the life it would have lived with none, tick for tick — tested — so every
+  balance number recorded before this phase still reproduces, and a wild
+  colony's fate does not depend on how often the app is opened.
+- **The table has two ages.** Section 8 says "the measured survival curves";
+  one table for all ages got a colony's first year wrong by up to twenty
+  points, because the first winter is the one a colony is most likely to see
+  the far side of. A colony's first four seasons on the map and the seasons
+  after are counted apart. The comparison is below.
+- **Thriving and quiet are the engine's own judgement**, `ColonyStatus` with
+  steady and thriving read as thriving and struggling and critical as quiet.
+  It makes the state seasonal as much as a verdict: nearly every colony is
+  quiet from autumn to spring, which is true of colonies.
+- **A followed swarm keeps the calendar.** It used to start a new colony on
+  the first day of spring. It now settles the day it left, in the same
+  season of the same year, with the garden a flight away. Beginning again
+  after a death still starts the spring after, and the colonies on the map
+  are given the seasons in between. What this does to a followed swarm's
+  chances is measured below.
+- **The first colony, and Start Over, still choose a kind of cavity** from the
+  list the game always had. There is no map yet to choose a place on.
+- **A swarm nobody follows waits 45 days**, `swarmLingerDays`, and then
+  settles; sooner if the colony throws another, or the player says to let it
+  go. It takes one of the four nearest free cavities on ground the colony
+  does not know — on known ground only if there are none — by a hash of the
+  day it left and its queen's number.
+- **What is offered** is the six nearest free cavities on known ground, the
+  nearest on every other kind of ground within a swarm's eight kilometres
+  whether known or not — "found by the swarm's own scouts" — and never fewer
+  than three or more than twelve, nearest first. Without the second rule a
+  village offered four bee boxes and nothing else.
+
+`beesim --fates`, 400 colonies a ground over three years on wild forage alone
+in a living tree, and 300 a kind of nest over two:
+
+| Ground | 1 year | 2 years | 3 years |
+|---|---|---|---|
+| Riverbank | 73% | 30% | 14% |
+| Meadow | 66% | 30% | 11% |
+| Hedgerow | 58% | 18% | 6% |
+| Farmland | 53% | 15% | 5% |
+| Village | 47% | 14% | 4% |
+| Heath | 33% | 12% | 3% |
+| Woodland | 11% | 3% | 0% |
+
+| Nest | Alive at 2 years | Kept each season | Hazard |
+|---|---|---|---|
+| Inside walls | 35% | 88% | 0.70 |
+| Cave | 34% | 88% | 0.71 |
+| Living tree cavity | 20% | 83% | 1.00 |
+| Animal burrow | 7% | 76% | 1.47 |
+| Human structure | 4% | 76% | 1.53 |
+| Termite mound | 1% | 71% | 1.84 |
+| Bee box | 0% | 68% | 2.13 |
+| Fallen tree | 0% | 67% | 2.15 |
+| Cliff | 0% | 55% | 3.30 |
+| Under a branch | 0% | 24% | 7.89 |
+
+The hazard is the log of the share kept each season over the living tree's,
+and it is applied to the table's survival as a power. Wild forage alone is a
+hard life — it is the 46% of Phase 2 taken ground by ground — and the table
+knows nothing of a garden, so the colony a player leaves beside nine flowers
+is given the fate of one with none. That is wrong for as long as the flowers
+last and right after they fade.
+
+`beesim --fates-check`, 300 fresh colonies a ground — seeds the table was not
+taken from — against the table's own chain from a swarm in a bare cavity:
+
+| Ground | Engine, 1 / 2 / 3 years | Table | Furthest apart |
+|---|---|---|---|
+| Meadow | 64 / 33 / 14% | 65 / 28 / 12% | 5 |
+| Hedgerow | 53 / 16 / 7% | 58 / 18 / 6% | 6 |
+| Woodland | 14 / 4 / 1% | 12 / 3 / 1% | 3 |
+| Riverbank | 77 / 32 / 16% | 73 / 31 / 13% | 4 |
+| Farmland | 57 / 19 / 6% | 53 / 16 / 5% | 4 |
+| Village | 51 / 11 / 3% | 46 / 14 / 4% | 4 |
+| Heath | 33 / 11 / 4% | 33 / 12 / 4% | 1 |
+
+Six points at the worst. With one table for every age it was twenty —
+riverbank's first year at 58% against the engine's 77% — which is what the
+split by age is for.
+
+**And one finding that had nothing to do with the map: following a swarm had
+always been fatal.** `beesim --follow` plays the choice a swarm puts to the
+player each way from the same moment, and its first run put a followed swarm
+at 4% alive a year later — and the same 4% for following as it worked before
+this phase, with a new country and the garden alongside. On the commit before
+this one, eleven followed swarms of eleven were dead inside thirty days. A
+swarm left with 0.12 honey a bee, about seven units for sixty bees, into a
+bare cavity; the 66 cells a new game starts with cost thirty-seven. Carrying
+more did not save it either, because the founding rule in `ConstructionSystem`
+turns everything above two days' food into wax faster than the wax can be
+drawn — 54 units became 35 cells and an empty larder in two days — and it
+ruined the colony the honey came from: 84% alive in a year fell to 38% at one
+unit a bee. Moving the whole colony, the Move button, was the same death by
+the same road: none of 193 alive a year on.
+
+So a colony that arrives in a cavity now sets up as every colony in this game
+sets up — `Hive.foundingComb` and `Hive.foundingStores`, the model of a swarm's
+first days that the first colony has always had. A swarm has what it carried
+on top; a colony that moved has stores up to the founding colony's and never
+more than it had, so moving is not a way to fill a larder. The parent's cost
+is untouched, which is why no recorded baseline moves.
+
+`beesim --follow --trials 200 --patches 9 --restock 45`, each choice played
+for a year from the day the swarm left:
+
+| Choice | Saw the next spring | Alive in a year | Median peak |
+|---|---|---|---|
+| Stay with the colony | 90% | 84% | 690 |
+| Follow, as it was before this phase and before the fix | 4% | 4% | 71 |
+| Follow, as it was before this phase, founded properly | 88% | 88% | 282 |
+| Follow to the nearest cavity (1.4 km) | 51% | 33% | 154 |
+| Follow to the roomiest cavity (2.5 km on average) | 80% | 70% | 333 |
+| The nearest cavity, but arriving next spring | 49% | 49% | 162 |
+| Move the whole colony to the nearest cavity on day 60 | 68% | 62% | 309 |
+
+193 of 200 colonies swarmed. Moving the whole colony was none alive of 193
+before the fix.
+
+The site decides: the nearest cavity is whatever the next parish happens to
+have, and a third of the swarms sent there are alive in a year, against seven
+in ten sent to the roomiest on offer a kilometre further. Keeping the calendar
+costs the swarm about a sixth of its chances at the same site — the difference
+between the nearest-site rows — and section 14 asks whether that is wanted.
+
+And the baseline, `--trials 200 --days 720 --patches 9 --restock 45 --world`:
+77% at two years (154 of 200) before and 78% (155) after, with 3.38 and 3.39
+swarms, and 7.75 parishes known against 11.14 — a swarm nobody follows
+settles on ground the colony did not know and the ground is known by it, which is the only
+thing this phase does to a colony whose player never leaves it. Run twice and
+diffed. With the world off the engine is byte-identical to the commit
+before this phase: 78% of 100 either way, and one colony traced for two years.
+
+**Not done.** Going back to a *living* wild colony: the map shows it and its
+cavity is not offered while it lives, but there is no way yet to take it up
+again, or to have it throw a swarm of its own. Several live colonies is still
+Phase 4. And two parishes can share a name — the generator's word lists are
+short — which matters more now that a site is named by its parish; the chooser
+gives the direction and the distance beside it, and the lists want lengthening.
+
+**And two things the founding fix leaves owing.** The stores a swarm is
+founded with are not taken from the colony it left: the parent still pays
+0.12 honey a bee, because paying what a swarm actually needs cost it more than
+half its chances, and doing that honestly means re-balancing the colony that
+stays. And the founding rule in `ConstructionSystem` still turns a larder into
+wax faster than the wax can be drawn; nothing reaches it now but a colony
+whose comb has been destroyed outright, and it will starve that one too.
 
 **Phase 4 — if it earns it.** Several live colonies; drone congregation
 areas; the farmer as a hazard with a season (the research lists pesticides
@@ -679,9 +858,11 @@ shows nothing of it; the widget, at most, a direction the foragers are flying.
   the identity question and it is yours.
 - The tab structure — World in the Forage slot, or the World subsuming the
   Garden.
-- Whether colonies the player leaves persist as wild colonies on the map, or
-  simply end as they do now. The design wants them to persist; it is the
-  bigger build.
+- ~~Whether colonies the player leaves persist as wild colonies on the map.~~
+  Built 2026-12-24 as the design wanted; section 11, Phase 3.
+- Whether a followed swarm should keep the calendar. It does as built, and
+  section 11 has what that costs a swarm that leaves in June. The alternative
+  is one argument to `followSwarm(toSiteAt:)`.
 - ~~The predator roster's nationality.~~ Decided 2026-09-24: assigned to
   biomes, and the game is nowhere in particular — it no longer knows where
   the player is, since location was removed. PLAN.md section 3 has the

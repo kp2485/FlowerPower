@@ -358,7 +358,17 @@ struct SaveCompatibilityTests {
             "world.terrain.discovered[]": ["q", "r"],
 
             // 2026-09-16.
-            "world.scoutingParty": ["leftOnDay", "returnsOnDay"]
+            "world.scoutingParty": ["leftOnDay", "returnsOnDay"],
+
+            // 2026-12-24, with colonising. Everything the map gained is
+            // optional to `Terrain.init(from:)`; these are the insides of two
+            // things that each arrived whole. A colony on the map with no
+            // parish is not one the decoder can make up.
+            "world.terrain.origin": ["q", "r"],
+            "world.terrain.wildColonies[]": [
+                "id", "chunk", "siteType", "state", "origin", "generation", "seasons", "combLeft"
+            ],
+            "world.terrain.wildColonies[].chunk": ["q", "r"]
         ]
 
         // One bee is one shape wherever it is saved.
@@ -465,6 +475,17 @@ struct SaveCompatibilityTests {
                 honeyCarried: 3, queenNumber: 1
             )
             world.scoutingParty = ScoutingParty(leftOnDay: day, returnsOnDay: day + 3)
+
+            // A map that has been moved across, with a colony left on it.
+            world.terrain?.recentre(on: ChunkCoordinate(q: 1, r: -1))
+            world.terrain?.nestFeature = .hollowOak
+            _ = world.terrain?.record(
+                at: ChunkCoordinate(q: -1, r: 1), siteType: .livingTreeCavity,
+                feature: .hollowOak, state: .quiet, origin: .stayedBehind,
+                queenTitle: "Queen I", generation: 1, combLeft: 12
+            )
+            world.terrain?.fatesSettledThrough = 0
+            world.terrain?.fateSeasons = 1
             world.exploringToday = true
             world.entranceSealed = true
             world.entranceDecision = true

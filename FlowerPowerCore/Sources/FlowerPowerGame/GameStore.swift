@@ -442,6 +442,30 @@ public final class GameStore {
         refresh()
     }
 
+    /// Moves the colony to a cavity on the map: the adults go and everything
+    /// else stays, as `relocateHive(to:)` — but to a place, with the old nest
+    /// left on the map and the garden left where it was planted.
+    ///
+    /// - Returns: whether they moved. False when that parish has no free
+    ///   cavity.
+    @discardableResult
+    public func relocateHive(toSiteAt chunk: ChunkCoordinate) -> Bool {
+        takeInOutsideChanges()
+        guard simulation.abscond(to: chunk) else { return false }
+        refresh()
+        return true
+    }
+
+    /// Where a swarm from this nest could settle, nearest first.
+    ///
+    /// Asked for rather than published. It is a dozen parishes' worth of
+    /// arithmetic that only three screens ever want, and the snapshot is
+    /// rebuilt twenty times a minute. A colony that has died is offered its
+    /// own cavity back, with the comb still in it.
+    public func siteOptions() -> [SiteOption] {
+        simulation.siteOptions(includingPresentNest: !snapshot.status.isAlive)
+    }
+
     /// What this colony has done for the first time.
     ///
     /// Read straight from the simulation rather than copied into the snapshot:
@@ -567,10 +591,74 @@ public final class GameStore {
     /// Goes with the swarm that just left: a new colony from the old queen
     /// and the bees who followed her, at a site of the player's choosing. The
     /// garden comes too. The parent colony is left to its virgin queen.
+    ///
+    /// The older form, to a kind of site rather than a place. It founds the
+    /// colony in a new country, as following a swarm always did; the app now
+    /// asks `followSwarm(toSiteAt:)` instead, and this stays for a save with
+    /// no map to settle on.
     public func followSwarm(to site: HiveLocation) {
         guard let followed = simulation.followingSwarm(
             to: site, startingAt: clock(), seed: UInt64.random(in: 1...UInt64.max)
         ) else { return }
+        adoptColony(followed)
+    }
+
+    /// Goes with the swarm that just left, to a cavity on the map.
+    ///
+    /// The colony that is left stays on the map as a colony. The garden stays
+    /// where it was planted, which is now as far away as the swarm flew. And
+    /// it is still the day it was: a swarm followed in June settles in June.
+    ///
+    /// - Returns: whether there was a swarm to follow and a free cavity there.
+    @discardableResult
+    public func followSwarm(toSiteAt chunk: ChunkCoordinate) -> Bool {
+        takeInOutsideChanges()
+        guard let followed = simulation.followingSwarm(
+            toSiteAt: chunk, startingAt: clock(), seed: UInt64.random(in: 1...UInt64.max)
+        ) else { return false }
+        adoptColony(followed)
+        return true
+    }
+
+    /// A new colony on the map the last one lived on, the spring after.
+    ///
+    /// What "Begin Again" means once there is a map: a swarm turns up at a
+    /// cavity of the player's choosing. The old nest goes on the map — as a
+    /// colony if it was still alive, or as its comb — and choosing the old
+    /// nest itself, when the colony in it has died, is how a wild cavity is
+    /// really re-founded: on the comb the last colony left.
+    ///
+    /// - Returns: whether there was a free cavity there.
+    @discardableResult
+    public func beginAgain(atSiteAt chunk: ChunkCoordinate) -> Bool {
+        takeInOutsideChanges()
+        guard let founded = simulation.settling(
+            nil, at: chunk, startingAt: clock(),
+            seed: UInt64.random(in: 1...UInt64.max), keepingCalendar: false
+        ) else { return false }
+        adoptColony(founded)
+        return true
+    }
+
+    /// Founds a colony from a swarm somebody sent, at a cavity on the map.
+    /// The colony the player has stays on the map.
+    ///
+    /// - Returns: whether there was a free cavity there.
+    @discardableResult
+    public func adoptSwarm(_ share: SwarmShare, atSiteAt chunk: ChunkCoordinate) -> Bool {
+        takeInOutsideChanges()
+        let share = share.validated()
+        guard let founded = simulation.settling(
+            share.departedSwarm(), at: chunk, startingAt: clock(),
+            seed: UInt64.random(in: 1...UInt64.max), keepingCalendar: true,
+            queenName: share.queen?.name
+        ) else { return false }
+        adoptColony(founded)
+        return true
+    }
+
+    /// Puts a newly founded colony in place of the one the store was running.
+    private func adoptColony(_ followed: Simulation) {
         // A colony the player chose, so the introduction is over. See
         // `startNewGame`.
         needsSetup = false
@@ -583,10 +671,19 @@ public final class GameStore {
         startLiveUpdates()
     }
 
-    /// Stays with the parent colony. The swarm is gone.
+    /// Stays with the parent colony. The swarm finds a cavity of its own and
+    /// goes on the map.
     public func letSwarmGo() {
         takeInOutsideChanges()
         simulation.forgetLastSwarm()
+        refresh()
+    }
+
+    /// The swarm has been sent to somebody else. It is on their map, so it
+    /// does not go on this one.
+    public func giveSwarmAway() {
+        takeInOutsideChanges()
+        simulation.forgetLastSwarm(settling: false)
         refresh()
     }
 

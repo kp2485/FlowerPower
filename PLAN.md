@@ -17,7 +17,12 @@ been wrong since long before there was a world. The engine's full suite runs on
 Windows and on macOS. The Xcode side compiles with Xcode 27, its tests pass on an iOS 27
 simulator, and it has been signed and installed on an iPhone on iOS 27 — though
 most of what it does there is still to be walked. See "The first Mac build",
-"Xcode 27", "location removed", "the ground" and "the country" below.
+"Xcode 27", "location removed", "the ground" and "the country" below. Phase 3,
+colonising, was built on 2026-12-24: following a swarm is a choice of cavity on
+a map that outlives the colony, the colony left behind stays on it with a fate
+each season, and the measurement that came with it found that following a
+swarm, and moving house, had killed every colony that ever did either. See
+"colonising" below.
 
 ---
 
@@ -27,7 +32,7 @@ most of what it does there is still to be walked. See "The first Mac build",
 
 | Layer | State |
 |---|---|
-| `FlowerPowerCore` engine | 248 XCTest + 246 Swift Testing, 0 failures (2026-09-12); on macOS, 248 XCTest + 282 Swift Testing, 0 failures (Swift 6.3, 2026-09-14; again under Swift 6.4, 2026-09-15 — which reports the two XCTest bundles separately, 172 + 76); 240 XCTest + 282 Swift Testing, 0 failures (2026-09-15, after geography was removed), with `beesim` byte-identical across that change; 572 in total, 0 failures (2026-09-15, after the world's Phase 1 — 522 → 572), with `beesim` byte-identical across that change too when the world is off; 615 in total, 0 failures (2026-09-16, after the world's Phase 2 — 244 XCTest + 371 Swift Testing, with `CountryTests` and `ScoutingTests` new). Phase 2 is *not* byte-identical with the world off: two of its three foraging corrections change the colony, and what they cost is in the ledger below. 245 XCTest + 489 Swift Testing, 0 failures on Windows (2026-09-24, after the honey-bound corrections, with `HoneyBoundTests` new) |
+| `FlowerPowerCore` engine | 248 XCTest + 246 Swift Testing, 0 failures (2026-09-12); on macOS, 248 XCTest + 282 Swift Testing, 0 failures (Swift 6.3, 2026-09-14; again under Swift 6.4, 2026-09-15 — which reports the two XCTest bundles separately, 172 + 76); 240 XCTest + 282 Swift Testing, 0 failures (2026-09-15, after geography was removed), with `beesim` byte-identical across that change; 572 in total, 0 failures (2026-09-15, after the world's Phase 1 — 522 → 572), with `beesim` byte-identical across that change too when the world is off; 615 in total, 0 failures (2026-09-16, after the world's Phase 2 — 244 XCTest + 371 Swift Testing, with `CountryTests` and `ScoutingTests` new). Phase 2 is *not* byte-identical with the world off: two of its three foraging corrections change the colony, and what they cost is in the ledger below. 245 XCTest + 489 Swift Testing, 0 failures on Windows (2026-09-24, after the honey-bound corrections, with `HoneyBoundTests` new); 245 XCTest + 629 Swift Testing, 0 failures on macOS (2026-12-24, after the world's Phase 3, with `ColonisingTests` and `ColonisingStoreTests` new and a moved map with a colony on it added to the save-compatibility fixture); byte-identical with the world off |
 | Xcode targets | All four compile, and the test targets (Xcode 26.5, 2026-09-14; Xcode 27 against the iOS 27 SDK, 2026-09-15, one warning left — see "Xcode 27"). 10 unit tests and 5 UI test runs pass on an iOS 27 simulator. Four tabs since 2026-09-15: Colony, Nest, World, Garden |
 | Swift 6 language mode | Builds clean, complete concurrency checking |
 | Determinism | Byte-identical across processes; three runs diffed |
@@ -35,7 +40,8 @@ most of what it does there is still to be walked. See "The first Mac build",
 | Balance, the world | The garden and the country together, which is what the app now plays: **92% first year, 76% second**, 3.38 swarms, 981 autumn stores, 426 winter cluster (200 colonies, 2026-09-24, after the honey-bound corrections; 90% / 67% the same morning before them). Wild forage with no photographs at all: **46%** first year and `--policy scout` **64%** at two years were measured on 2026-09-16 and have not been re-taken since. See "the country" in section 2 and item 7 in section 3 |
 | Balance, other presets | With the world on, 2026-09-24: gentle **98% / 90%**, harsh **69% / 11%**. Before the honey-bound corrections the same morning they were 92% / 25% and 57% / 12% — gentle, the easy preset, was the worst of the three at two years, because its colonies filled their comb with honey and could not rear their way out. See item 7 in section 3 |
 | Balance, distance | Every world-off number above was measured at `beesim`'s default 400 m, which was the recorded 89% / 66% baseline until 2026-09-16 and is 89% / 62% now. The app's own flowers sat at the engine's nominal 800 m, which measured 86% / 54%. The garden the world plants them in measured 86% / 64% on 2026-09-15. Phase 2's corrections and its dance-distance exponent moved all of that again, and the garden with the country around it is the row above. See "the ground" and "the country" in section 2 |
-| `beesim` | Sweeps any constant with `--set`, any player policy with `--policy`, reports forage scale with `--scale`; `--world` for the world as the app plays it, `--world --patches 0` for wild forage alone, `--biome <name>` to force the home biome |
+| Balance, following a swarm | New on 2026-12-24, `beesim --follow`, 193 swarms each played for a year every way: stay **84%**, follow to the roomiest cavity on offer **70%**, to the nearest **33%**, move the whole colony on day 60 **62%**. Before the fix the same day following was **4%** and moving **0%**, and had been since either was written. The world-on baseline is 77% before the phase and 78% after (200 colonies, two years). See "colonising" in section 2 |
+| `beesim` | `--fates` measures the wild colonies' seasonal table and prints the block to paste into `WildColonyFates.swift`, `--fates-check` runs fresh colonies against it, `--follow` plays a swarm's choice out each way and `--follow-trace N` writes one out. Sweeps any constant with `--set`, any player policy with `--policy`, reports forage scale with `--scale`; `--world` for the world as the app plays it, `--world --patches 0` for wild forage alone, `--biome <name>` to force the home biome |
 
 #### Two fixes for one collapse, and the merge that kept one
 
@@ -1444,6 +1450,115 @@ index and sat at 407 MB resident. Not seen on a phone: the model's load time
 and memory there (it is 305 MB on disk), the thresholds against a player's
 own photographs, and the picker's "Every Flowering Plant" section.
 
+### 2026-12-24 — colonising (world, phase 3)
+
+Phase 3 of `docs/WORLD.md`, section 8: the map outlives the colony. Built in
+one sitting on a Mac, engine first, on the branch `world-colonising`. No
+save-format version moved and every old save opens with an empty map. The
+design record, its nine deviations and every table are in `docs/WORLD.md`
+section 11; this is what was built, what it found, and what to distrust.
+
+**What was built.**
+
+- **Sites.** `Core/Sites.swift`: at most one cavity to a parish, at its
+  centre, from `WorldGenerator.site(in:)` — a pure function of the seed like
+  everything else the generator makes. Twelve `SiteFeature`s, each yielding
+  one of the ten `HiveLocationType`s and each belonging to the ground it
+  suits.
+- **A map that re-centres.** `Terrain.origin`, `Terrain.recentre(on:)`, and a
+  generator that hashes absolute coordinates. The nest is still at the origin
+  of everything; the country moves under it.
+- **Wild colonies.** `Model/WildColony.swift`, recorded on `Terrain`: where,
+  in what, how it came to be there (stayed behind, a swarm, died, abandoned),
+  thriving, quiet or gone, and how much comb is left. `WildColonySystem`,
+  daily, rolls a fate for each at the turn of a season and settles a swarm
+  nobody followed after `swarmLingerDays`.
+- **The table.** `Model/WildColonyFates.swift`: for each ground, each season
+  and each of a colony's two ages, what becomes of a thriving colony and a
+  quiet one, and a hazard for each kind of nest. The numbers between the
+  `MEASURED` markers are written by `beesim --fates` and pasted, never edited.
+- **Settling.** `Simulation+Colonising.swift`: `siteOptions()`,
+  `followingSwarm(toSiteAt:)`, `settling(_:at:)` for beginning again,
+  `abscond(to:)`, `releaseLastSwarm()`. `GameStore` has the same four as
+  `followSwarm(toSiteAt:)`, `beginAgain(atSiteAt:)`, `relocateHive(toSiteAt:)`
+  and `adoptSwarm(_:atSiteAt:)`, and `giveSwarmAway()` for a swarm that goes
+  on somebody else's map instead of this one.
+- **The app.** `SiteChooserView` replaces the list of cavity kinds everywhere
+  but the first colony and Start Over. The World tab draws empty cavities as
+  rings and colonies as filled ones, the garden a colony left as dots round
+  its old nest, and a card for whichever is tapped.
+- **Four events**, narrated and digested: a swarm settled, and a wild colony
+  lost, gone quiet, or flying again.
+- **`beesim`**: `--fates`, `--fates-check`, `--follow`, `--follow-trace`.
+
+**What it found: following a swarm had always killed the colony.** Nothing in
+the phase was looking for this. `beesim --follow` was written to answer a
+smaller question — what does keeping the calendar cost a swarm that leaves in
+June — and its first table had every way of following at 2 to 6% alive a year
+later, *including the way it worked before the phase*. On `main`, eleven
+followed swarms of eleven were dead inside thirty days. So was every colony
+that moved house: none of 193.
+
+The cause was three things in a row. A swarm left with
+`honeyCarriedPerSwarmBee`, 0.12, which is about seven units for sixty bees,
+into a cavity with no comb; the 66 cells a new game starts with cost
+thirty-seven. The founding rule in `ConstructionSystem` then turned everything
+above two days' food into wax, at a rate set by the builders and not by what
+could be drawn, so a swarm given 54 units as an experiment had 35 cells and
+0.6 of honey two days later. And a colony with no honey and nectar not yet
+ripe dies in days. Carrying more was not the answer: at 0.7 a bee a swarm sent
+to the nearest cavity reached 8% and the parent fell from 84% to 66%, and at
+1.0 it was 10% and 38%.
+
+The fix is that a colony arriving in a cavity sets up as every colony in the
+game sets up — `Hive.foundingComb` and `Hive.foundingStores`, which is what the
+first colony and a colony begun again have always had. A swarm has what it
+carried on top. A colony that moved has stores up to the founding colony's and
+never more than it had, so that moving is not the answer to an empty larder.
+The parent's cost is unchanged, which is why the engine is byte-identical with
+the world off. Item 18 in section 3 is what that leaves owing.
+
+How it went unseen is the lesson. Every test of following asked what the new
+colony *had* — forty-one adults, a mated queen, no brood, no comb, five units
+of honey — and each of those was true. The one regression test about moving
+house asked whether comb appeared within five days, and it did, beside a
+colony that was starving. `beesim --policy` never follows a swarm. Nobody had
+asked whether it lived. `ColonisingTests` and `AuditRegressionTests` ask now.
+
+**What was measured.** All release builds, all on 2026-12-24.
+
+- **World off: byte-identical to `main`.** 100 colonies for two years, 78%
+  either way, and one colony traced for two years.
+- **World on:** 77% at two years before (154 of 200) and 78% after (155),
+  3.38 and 3.39 swarms, 7.75 parishes known and 11.14. The parishes are the
+  whole of the difference: a swarm nobody follows settles on ground the colony
+  did not know. Run twice and diffed.
+- **`--follow`, 193 swarms, a year each:** stay 84%; the roomiest cavity on
+  offer 70%; the nearest 33%; the nearest but arriving next spring 49%; the
+  whole colony moved on day 60, 62%. The site decides more than the season
+  does and more than the kilometre to the garden does.
+- **`--fates`:** wild forage alone, alive after one, two and three years —
+  riverbank 73 / 30 / 14%, meadow 66 / 30 / 11, hedgerow 58 / 18 / 6, farmland
+  53 / 15 / 5, village 47 / 14 / 4, heath 33 / 12 / 3, woodland 11 / 3 / 0.
+- **`--fates-check`:** the table against 300 fresh colonies a ground, six
+  points apart at the worst. With one table for all ages it was twenty.
+
+**What to distrust.**
+
+- **The app half has been walked in a simulator and not on a phone.** Follow,
+  the map afterwards, a death, begin again on old comb, begin again elsewhere,
+  move the hive. Taking in a swarm somebody sent has not been walked at all
+  since it was pointed at the chooser.
+- **`--follow` is 193 swarms of one player.** Nine flowers and three more
+  every 45 days, in a living tree. It has not been run on the other presets,
+  or with no garden, and "nearest" and "roomiest" are two policies out of the
+  many a player has.
+- **A colony left beside a garden is given a fate from a table with no garden
+  in it.** Item 19.
+- **Thriving and quiet follow the season more than the colony.** They are the
+  engine's own `ColonyStatus`, and nearly every colony is quiet from autumn to
+  spring. A player will read "gone quiet" in October as news, and it is not.
+
 ## 3. What is next
 
 ### Immediately, and only on a Mac
@@ -1509,27 +1624,13 @@ started here.
     the dance was corrected: it measured 2% before that and 64% after, against
     a design that asked for a two- or three-point price and got four.
 
-13. **Phase 3 of the world — colonising**, and the next thing to do.
-    `docs/WORLD.md` section 8. Today `World` holds one `Hive` and following a
-    swarm *replaces* the simulation; in the world the map persists and colonies
-    come and go on it. Following a swarm becomes choosing a **site** — a cavity
-    in a known chunk, at a distance the swarm can fly — which is the
-    new-colony screen the game already has, with its three bars for room,
-    warmth and safety, but with the ground deciding what the year will be like:
-    the church wall in the village winters on mahonia and is robbed by wasps,
-    the outcrop on the moor has nothing until August and then more than it can
-    store. **The colony that stayed becomes a wild colony on the map**, not
-    simulated hour by hour but given a fate each season from survival tables
-    that `beesim` itself produces, so the coarse model is calibrated against
-    the fine one; it shows as thriving, quiet or gone, and the player can go
-    back to it — and if it has died, its cavity is a site again with the comb
-    still in it, which is how wild colonies actually get re-founded. Two things
-    persist across every colony the player ever has: the map, and the garden —
-    so following a swarm two kilometres leaves the flowers behind at two
-    kilometres, which is the real cost of moving and the reason a beekeeper
-    does not. Several live colonies at once is affordable (a colony-year is
-    about 0.11 seconds in release) but is the step after, and the widget and
-    the watch would show one colony while the phone carried the rest.
+13. **~~Phase 3 of the world — colonising.~~ Done on 2026-12-24**, and
+    written up in section 2 under "colonising" and in `docs/WORLD.md` section
+    11. Following a swarm, beginning again, moving house and taking in a swarm
+    somebody sent are a choice of cavity on the map; the colony that stays is
+    a wild colony with a fate each season from a table `beesim --fates`
+    measures; a dead colony's cavity keeps its comb; the garden stays where it
+    was planted. What it left: items 17 to 20.
 
 14. **~~Re-take the per-biome tables at the shipped defaults.~~ Done on
     2026-09-24**, under "Decided by measurement" — but taken the morning
@@ -1552,6 +1653,29 @@ started here.
     mean *recent* changes every cause-of-death table ever quoted, so it is a
     change to make on its own and re-quote after.
 
+
+17. **Go back to a living wild colony.** `docs/WORLD.md` section 8 has the
+    player returning to the colony they left, or it throwing a swarm of its
+    own. As built the map shows it, says how it is doing, and offers its
+    cavity only once it is dead. This is the first half of several live
+    colonies and should be designed with it.
+18. **Make the parent pay for the swarm.** A swarm is founded with a founding
+    colony's stores and the colony it left is charged 0.12 honey a bee, as it
+    always was. Charging what a swarm needs — about 0.7 a bee — took the
+    parent from 84% alive in a year to 66%, and 1.0 took it to 38%, so it is
+    a re-balancing of the colony that stays and not a constant to change.
+    With it goes the founding rule in `ConstructionSystem`, which turns a
+    larder into wax faster than the wax can be drawn and starves whatever
+    reaches it; only a colony whose comb is destroyed outright does now.
+19. **The fate table knows nothing of a garden.** It is measured on wild
+    forage alone, so the colony a player leaves beside nine flowers is given
+    the fate of one with none: 66% through its first year on a meadow, where
+    the colony a player stayed with and went on planting for measured 84%.
+    Right once the flowers have faded, wrong until then. A second table for a
+    colony with a garden in range would do it.
+20. **Lengthen the parish names.** Two parishes on one map can be called
+    Hallowfield. It mattered less when a name was a label on the map than now
+    that a site is named by it.
 
 ### Done since
 

@@ -160,13 +160,27 @@ struct ColonyDashboardView: View {
                 .childSheet()
             }
             .sheet(isPresented: $isRelocating) {
-                NewColonyView(
-                    reason: .relocating,
-                    currentSite: snapshot.nest.siteType,
-                    largerOnly: true
-                ) { site in
-                    store.relocateHive(to: HiveLocation(type: site))
-                    isRelocating = false
+                let options = store.siteOptions()
+                Group {
+                    if options.isEmpty {
+                        NewColonyView(
+                            reason: .relocating,
+                            currentSite: snapshot.nest.siteType,
+                            largerOnly: true
+                        ) { site in
+                            store.relocateHive(to: HiveLocation(type: site))
+                            isRelocating = false
+                        }
+                    } else {
+                        SiteChooserView(
+                            reason: .relocating,
+                            options: options,
+                            largerThan: snapshot.nest.siteType.maximumCells
+                        ) { site in
+                            store.relocateHive(toSiteAt: site.chunk)
+                            isRelocating = false
+                        }
+                    }
                 }
                 .childSheet()
             }

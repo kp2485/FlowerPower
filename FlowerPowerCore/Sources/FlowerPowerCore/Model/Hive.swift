@@ -304,6 +304,22 @@ public struct Hive: Codable, Equatable, Sendable {
     /// which is what actually arrives at an empty cavity looking for a home.
     public static let foundingWorkerCount = 24
 
+    /// What a colony has when it has just settled into a cavity: the stores
+    /// it arrived with, and the first comb.
+    ///
+    /// This is the game's model of a swarm's first days, which it does not
+    /// simulate. Every colony begins here — the first one, one begun again,
+    /// one founded from a swarm, one that moved house — because the
+    /// alternative was measured: a colony put into a bare cavity with the
+    /// honey in its crops is dead inside a month, every time. See
+    /// `Simulation.newGame(fromSwarm:)`.
+    public static let foundingStores: [ResourceKind: Double] = [.honey: 60, .pollen: 20, .wax: 10]
+
+    /// The first comb, in a cavity that holds `capacity` cells.
+    public static func foundingComb(capacity: Int) -> Comb {
+        Comb(workerCells: 60, droneCells: 6, capacity: capacity)
+    }
+
     /// The founding colony: a queen, two drones, and a swarm of workers spread
     /// across every age, arriving with honey in their crops.
     public static func newColony(
@@ -339,8 +355,8 @@ public struct Hive: Codable, Equatable, Sendable {
             location: location,
             bees: bees,
             // A swarm carries several days of food in the bees themselves.
-            resources: ResourcePool([.honey: 60, .pollen: 20, .wax: 10]),
-            comb: Comb(workerCells: 60, droneCells: 6, capacity: location.type.maximumCells),
+            resources: ResourcePool(foundingStores),
+            comb: foundingComb(capacity: location.type.maximumCells),
             genetics: genetics
         )
     }

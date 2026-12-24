@@ -78,8 +78,17 @@ public struct SwarmSystem: DailySystem {
         world.hive.pheromones.nasonov = 1.0
         world.pendingSwarm = nil
 
-        // Kept, so the player may go with them.
+        // Kept, so the player may go with them. One swarm at a time: an
+        // earlier one still waiting has found itself a cavity by now.
         if let queen {
+            if let earlier = world.lastSwarm {
+                if let event = world.settleSwarmInTheWild(
+                    earlier, ids: &context.ids, config: context.config,
+                    on: context.day, at: context.clock.date(atTick: context.clock.tick)
+                ) {
+                    context.emit(event)
+                }
+            }
             world.lastSwarm = DepartedSwarm(
                 day: context.day,
                 queen: queen,

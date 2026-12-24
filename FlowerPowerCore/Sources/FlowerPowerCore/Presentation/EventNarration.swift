@@ -65,6 +65,14 @@ extension SimEvent {
             return "The queen is failing."
         case .swarmed(let lost):
             return "The colony swarmed. \(lost.counted("bee")) left with the old queen."
+        case .swarmSettled(let place):
+            return "The swarm found a cavity at \(place). It is on the map."
+        case .wildColonyLost(let place, let season):
+            return "The colony at \(place) did not come through the \(season.rawValue). Its comb is still there."
+        case .wildColonyFaltered(let place):
+            return "The colony at \(place) has gone quiet."
+        case .wildColonyRecovered(let place):
+            return "The colony at \(place) is flying hard again."
         case .absconded(let lost):
             return "The colony absconded — all \(lost.counted("bee")) abandoned the nest."
         case .supersededQueen:
