@@ -438,6 +438,121 @@ public struct GardenCell: Codable, Equatable, Sendable, Identifiable {
     public var isEmpty: Bool { patchID == nil }
 }
 
+/// How far away a place on the map is, in words.
+///
+/// In the package so the site chooser, the map card and VoiceOver all say the
+/// same thing. Kilometres to one place past a kilometre, because every site
+/// is a multiple of a parish away and "1.4 km" is the number a player will
+/// learn to read; metres below that.
+public enum MapDistance {
+
+    public static func text(metres: Double) -> String {
+        guard metres >= 1_000 else { return "\(Int(metres.rounded())) m" }
+        let tenths = (metres / 100).rounded() / 10
+        return tenths == tenths.rounded()
+            ? "\(Int(tenths)) km"
+            : "\(tenths) km"
+    }
+
+    /// "1.4 km to the north-east", or just the distance when there is no
+    /// direction to give.
+    public static func text(metres: Double, direction: String?) -> String {
+        guard let direction else { return text(metres: metres) }
+        return "\(text(metres: metres)) to the \(direction)"
+    }
+}
+
+/// A cavity on ground the colony knows, and whatever the map records there.
+///
+/// One list of these draws every nest mark on the map: an empty cavity, a
+/// colony the player left, a swarm that settled, the comb of one that died.
+public struct MapSite: Codable, Equatable, Sendable, Identifiable {
+
+    public let chunk: ChunkCoordinate
+    /// Where to draw it. Every cavity is at the centre of its parish.
+    public let cell: HexCoordinate
+    public let siteType: HiveLocationType
+    public let feature: SiteFeature?
+    public let placeName: String
+    public let biome: Biome
+    public let distanceMetres: Double
+    public let direction: String?
+
+    /// A colony living there, or nil for an empty cavity.
+    public let colony: MapColony?
+    /// Drawn comb left in an empty one.
+    public let combLeft: Int
+    /// Why it is empty, when a colony the map recorded used to be there.
+    public let past: WildColony.Origin?
+
+    public var id: ChunkCoordinate { chunk }
+    public var title: String { feature?.title ?? siteType.displayName }
+    public var isFree: Bool { colony == nil }
+
+    public init(
+        chunk: ChunkCoordinate,
+        siteType: HiveLocationType,
+        feature: SiteFeature?,
+        placeName: String,
+        biome: Biome,
+        colony: MapColony?,
+        combLeft: Int,
+        past: WildColony.Origin?
+    ) {
+        self.chunk = chunk
+        self.cell = chunk.centre
+        self.siteType = siteType
+        self.feature = feature
+        self.placeName = placeName
+        self.biome = biome
+        self.distanceMetres = chunk.centre.metresFromOrigin
+        self.direction = HexCoordinate.origin.direction(to: chunk.centre)
+        self.colony = colony
+        self.combLeft = combLeft
+        self.past = past
+    }
+}
+
+/// A colony the player is not living in, as the map shows it.
+public struct MapColony: Codable, Equatable, Sendable, Identifiable {
+
+    public let id: Int
+    public let state: WildColonyState
+    public let origin: WildColony.Origin
+    /// The last queen the player knew there.
+    public let queenTitle: String?
+    public let generation: Int
+    /// Seasons it has lived through since it went on the map.
+    public let seasons: Int
+
+    public init(_ colony: WildColony) {
+        self.id = colony.id
+        self.state = colony.state
+        self.origin = colony.origin
+        self.queenTitle = colony.queenTitle
+        self.generation = colony.generation
+        self.seasons = colony.seasons
+    }
+
+    /// One line for a list or a callout.
+    public var summary: String {
+        let who: String
+        switch origin {
+        case .stayedBehind: who = "The colony you left"
+        case .swarm: who = "A swarm you let go"
+        case .died, .abandoned: who = "A colony"
+        }
+        let age = seasons == 0
+            ? "this season"
+            : seasons == 1 ? "a season ago" : "\(seasons) seasons ago"
+        switch state {
+        case .thriving: return "\(who), \(age). Flying hard."
+        case .quiet: return "\(who), \(age). Alive, and quiet."
+        case .gone: return "\(who). Gone."
+        }
+    }
+}
+
 /// The world around the nest, as much of it as Phase 1 draws.
 ///
 /// The home chunk and the six around it, and the garden. Everything here is
@@ -481,6 +596,21 @@ public struct TerrainSummary: Codable, Equatable, Sendable {
     /// Every open cell, innermost ring first and clockwise within each ring.
     public let garden: [GardenCell]
 
+    /// What the nest is in, when the ground decided it.
+    public let nestFeature: SiteFeature?
+
+    /// How far the nest has moved from where this map began, in parishes.
+    /// Every coordinate here is measured from the nest, so this is what
+    /// turns one into a name for a place that survives a move.
+    public let origin: ChunkCoordinate
+
+    /// Every cavity on known ground other than the nest's own, in the order
+    /// the ground came to be known.
+    public let sites: [MapSite]
+
+    /// The colonies among them, for anything that only wants those.
+    public var colonies: [MapSite] { sites.filter { $0.colony != nil } }
+
     public init(
         home: Chunk,
         neighbours: [Chunk],
@@ -489,8 +619,14 @@ public struct TerrainSummary: Codable, Equatable, Sendable {
         discovered: [Chunk] = [],
         rumoured: [ChunkCoordinate] = [],
         scoutsOut: Bool = false,
-        scoutsDaysRemaining: Int? = nil
+        scoutsDaysRemaining: Int? = nil,
+        nestFeature: SiteFeature? = nil,
+        sites: [MapSite] = [],
+        origin: ChunkCoordinate = .origin
     ) {
+        self.nestFeature = nestFeature
+        self.sites = sites
+        self.origin = origin
         self.home = home
         self.neighbours = neighbours
         self.gardenRings = gardenRings
@@ -964,8 +1100,36 @@ extension Simulation {
             discovered: terrain.discoveredChunks,
             rumoured: terrain.rumoured,
             scoutsOut: scoutsOut,
-            scoutsDaysRemaining: scoutsDaysRemaining
+            scoutsDaysRemaining: scoutsDaysRemaining,
+            nestFeature: terrain.nestFeature,
+            sites: mapSites(terrain),
+            origin: terrain.origin
         )
+    }
+
+    /// Every cavity on known ground but the nest's own.
+    ///
+    /// A site is a hash and a biome lookup, and the map is at most a hundred
+    /// and thirty parishes after years of scouting, so this is regenerated
+    /// with the rest of the summary rather than cached.
+    private func mapSites(_ terrain: Terrain) -> [MapSite] {
+        let generator = terrain.generator
+        return terrain.discovered.compactMap { coordinate in
+            guard coordinate != .origin, let cavity = terrain.cavity(at: coordinate) else {
+                return nil
+            }
+            let chunk = generator.chunk(at: coordinate)
+            return MapSite(
+                chunk: coordinate,
+                siteType: cavity.type,
+                feature: cavity.feature,
+                placeName: chunk.name,
+                biome: chunk.biome,
+                colony: cavity.occupant.map(MapColony.init),
+                combLeft: cavity.combLeft,
+                past: terrain.colony(at: coordinate)?.origin
+            )
+        }
     }
 
     // MARK: Judgement

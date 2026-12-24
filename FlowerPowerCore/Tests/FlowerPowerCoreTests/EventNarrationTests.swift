@@ -67,6 +67,11 @@ struct EventNarrationTests {
         .combAdded(cells: 175),
         .colonyDivided(beesLeft: 60),
 
+        .swarmSettled(place: "Long Covert"),
+        .wildColonyLost(place: "Long Covert", during: .winter),
+        .wildColonyFaltered(place: "Long Covert"),
+        .wildColonyRecovered(place: "Long Covert"),
+
         .starving,
         .winterStoresLow(have: 40, need: 120),
 

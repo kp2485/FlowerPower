@@ -47,6 +47,8 @@ extension SimulationConfig {
         case "scoutDays": scoutDays = Int(value)
         case "explorationShare": explorationShare = value
         case "explorationChance": explorationChance = value
+        case "swarmLingerDays": swarmLingerDays = Int(value)
+        case "honeyCarriedPerSwarmBee": honeyCarriedPerSwarmBee = value
 
         // Answers to congestion
         case "combExtensionStep": combExtensionStep = value

@@ -243,6 +243,7 @@ final class GameStoreTests: XCTestCase {
     /// Relocation is absconding. The adults go; the comb, the stores and the
     /// brood stay in the old cavity, because no colony on earth can carry
     /// them. It used to move everything, which made a hard decision free.
+    /// What it arrives with is a founding colony's first comb and no more.
     func testRelocatingIsAbscondingAndCostsTheBroodAndStores() async {
         let (store, clock) = makeStore()
         clock.advance(simulatedDays: 20)
@@ -255,7 +256,11 @@ final class GameStoreTests: XCTestCase {
         XCTAssertEqual(store.snapshot.nest.siteType, .cave)
         XCTAssertEqual(store.snapshot.population.adults, adults, "the adults all go")
         XCTAssertEqual(store.snapshot.population.brood, 0, "the brood is left behind")
-        XCTAssertEqual(store.snapshot.nest.builtCells, 0, "and so is the comb")
+        XCTAssertEqual(
+            store.snapshot.nest.builtCells,
+            Hive.foundingComb(capacity: HiveLocationType.cave.maximumCells).builtCells,
+            "and so is the comb: it starts again with a founding colony's"
+        )
     }
 
     // MARK: - Failure handling

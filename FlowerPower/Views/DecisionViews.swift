@@ -270,7 +270,7 @@ struct DepartedSwarmCard: View {
                     .font(.headline)
             }
 
-            Text("\(swarm.queenTitle) has gone with \(swarm.beeCount.counted("bee")) and \(Int(swarm.honeyCarried.rounded())) units of honey in their crops. The colony that stays rests on a virgin queen. You can stay with it, or go with the swarm to a new site — your garden comes either way.")
+            Text("\(swarm.queenTitle) has gone with \(swarm.beeCount.counted("bee")) and \(Int(swarm.honeyCarried.rounded())) units of honey in their crops. The colony that stays rests on a virgin queen. You can stay with it, or go with the swarm to a cavity on the map. The garden stays where it is planted, and whichever you leave carries on without you.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -299,10 +299,23 @@ struct DepartedSwarmCard: View {
         .card()
         .sensoryFeedback(.success, trigger: answers)
         .sheet(isPresented: $isChoosingSite) {
-            NewColonyView(reason: .firstColony) { site in
-                store.followSwarm(to: HiveLocation(type: site))
-                answers += 1
-                isChoosingSite = false
+            let options = store.siteOptions()
+            Group {
+                if options.isEmpty {
+                    // A colony with no map round it has nowhere in particular
+                    // to go, so the swarm is asked what kind of hole instead.
+                    NewColonyView(reason: .firstColony) { site in
+                        store.followSwarm(to: HiveLocation(type: site))
+                        answers += 1
+                        isChoosingSite = false
+                    }
+                } else {
+                    SiteChooserView(reason: .followingSwarm, options: options) { site in
+                        store.followSwarm(toSiteAt: site.chunk)
+                        answers += 1
+                        isChoosingSite = false
+                    }
+                }
             }
             .childSheet()
         }

@@ -78,13 +78,34 @@ struct AuditRegressionTests {
     // MARK: - The colony
 
     /// No comb, nowhere to put nectar, no foraging, no flow, no comb: every
-    /// colony that moved died within a fortnight with honey still in it.
-    @Test("A colony that moves into a bare cavity draws comb from what it carried")
+    /// colony that moved died within a fortnight with honey still in it. The
+    /// first answer was to let it draw comb from what it carried, and this
+    /// test then asked only that some comb appeared — which it did, while the
+    /// colony starved beside it: `beesim --follow` on 2026-12-24 found none
+    /// of 193 moved colonies alive a year on. So it arrives with a founding
+    /// colony's first comb now, and the test asks the thing that matters.
+    @Test("A colony that moves house is still alive a month later")
+    func movedColonyLives() {
+        var simulation = Fixture.thrivingSimulation()
+        simulation.runDays(20)
+        simulation.relocate(to: HiveLocation(type: .livingTreeCavity))
+        let founding = Hive.foundingComb(capacity: simulation.hive.comb.capacity).builtCells
+        #expect(simulation.world.hive.comb.builtCells == founding)
+
+        simulation.runDays(30)
+        #expect(!simulation.hive.isCollapsed)
+        #expect(simulation.hive.isQueenright)
+        #expect(simulation.hive.broodCount > 0, "and rearing again")
+    }
+
+    /// A comb destroyed outright still has to be drawn again from stores,
+    /// flow or no flow, which is what the founding rule is left for.
+    @Test("A colony with no comb at all draws some from what it has")
     func foundingColonyDrawsComb() {
         var simulation = Fixture.thrivingSimulation()
-        simulation.relocate(to: HiveLocation(type: .livingTreeCavity))
-        #expect(simulation.world.hive.comb.builtCells == 0)
-
+        simulation.mutateWorld { world in
+            world.hive.comb = Comb(workerCells: 0, droneCells: 0, capacity: world.hive.comb.capacity)
+        }
         simulation.runDays(5)
         #expect(simulation.world.hive.comb.builtCells > 0)
     }

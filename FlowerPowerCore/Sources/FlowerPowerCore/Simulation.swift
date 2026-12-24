@@ -31,8 +31,10 @@ public struct Simulation: Codable, Equatable, Sendable {
     }
     public var config: SimulationConfig
 
-    private var rng: SeededRandom
-    private var ids: IDGenerator
+    /// Module-internal rather than private so `Simulation+Colonising.swift`
+    /// can reach them. Nothing outside the engine can.
+    var rng: SeededRandom
+    var ids: IDGenerator
 
     // MARK: - Construction
 
@@ -72,13 +74,26 @@ public struct Simulation: Codable, Equatable, Sendable {
         seed: UInt64 = 0x5EED_B335,
         inheriting patches: [FlowerPatch] = [],
         inheritedOnDay: Int? = nil,
-        importedShares: Set<String> = []
+        importedShares: Set<String> = [],
+        on ground: Ground? = nil
     ) -> Simulation {
         var ids = IDGenerator()
         var rng = SeededRandom(seed: seed)
+        let clock = ground?.clock ?? SimClock(epoch: date)
+        let foundingDay = clock.day
 
-        let hive = Hive.newColony(at: location, ids: &ids)
-        let weather = Weather.next(after: Weather(), season: .spring, rng: &rng)
+        var hive = Hive.newColony(at: location, ids: &ids)
+        if let ground, ground.combLeft > 0 {
+            // Somebody lived here before and left their comb. Drawn comb is
+            // the dearest thing a swarm has to make, and finding it made is
+            // why bees take a dead colony's cavity before a clean one.
+            hive.comb = Self.comb(
+                left: ground.combLeft, atLeast: hive.comb, capacity: location.type.maximumCells
+            )
+        }
+        let weather = Weather.next(
+            after: Weather(), season: Season(day: foundingDay), rng: &rng
+        )
 
         var world = World(hive: hive, weather: weather)
         // The country the colony wakes up in. Its seed is derived from the
@@ -86,7 +101,11 @@ public struct Simulation: Codable, Equatable, Sendable {
         // same seed find the same ground — which is what makes a `beesim`
         // trial reproducible — while the colony's own random stream stays
         // untouched by anything the generator does.
-        world.terrain = Terrain(seed: Self.terrainSeed(from: seed))
+        //
+        // Or the country it was already in: a colony that settles on a map
+        // somebody has been living on is handed that map, re-centred on its
+        // new nest. See `Simulation+Colonising.swift`.
+        world.terrain = ground?.terrain ?? Terrain(seed: Self.terrainSeed(from: seed))
 
         // And what grows in it. A founding swarm's scouts have already been
         // over the home chunk and the six around it, so those six parishes'
@@ -96,30 +115,38 @@ public struct Simulation: Codable, Equatable, Sendable {
         // have state: how much of the stand has been worked, and how much has
         // grown back. See `World.discover(_:ids:config:on:at:)`.
         for chunk in world.terrain?.discovered ?? [] {
-            world.plantWildFlowers(of: chunk, ids: &ids, config: config, on: 0, at: date)
+            world.plantWildFlowers(of: chunk, ids: &ids, config: config, on: foundingDay, at: date)
         }
 
         var simulation = Simulation(
             world: world,
-            clock: SimClock(epoch: date),
+            clock: clock,
             config: config,
             seed: seed,
             ids: ids
         )
-        simulation.world.lineage.found(onDay: 0, patrilines: hive.genetics.patrilines)
+        simulation.world.lineage.found(onDay: foundingDay, patrilines: hive.genetics.patrilines)
 
         for patch in patches {
-            simulation.carryOver(patch, fromDay: inheritedOnDay)
+            simulation.carryOver(patch, fromDay: inheritedOnDay, standingWhereItIs: ground != nil)
         }
-        // The rings the garden had grown to come with it. A new colony's
-        // terrain starts at one, so a flower in ring 3 kept its cell and dropped
-        // off the map: undrawn, untappable, and free to be planted over.
-        let furthest = simulation.world.patches
-            .filter { !$0.isWild }
-            .compactMap(\.cell)
-            .map { HexCoordinate.origin.distance(to: $0) }
-            .max() ?? 1
-        simulation.world.terrain?.unlockRings(upTo: furthest)
+        if ground == nil {
+            // The rings the garden had grown to come with it. A new colony's
+            // terrain starts at one, so a flower in ring 3 kept its cell and
+            // dropped off the map: undrawn, untappable, and free to be planted
+            // over.
+            //
+            // Not on a map that was handed in. There the flowers are where
+            // they were planted, which after a move is a kilometre or more
+            // from the nest, and the garden — the ground *beside* the nest —
+            // is as big as `Terrain.recentre(on:)` left it.
+            let furthest = simulation.world.patches
+                .filter { !$0.isWild }
+                .compactMap(\.cell)
+                .map { HexCoordinate.origin.distance(to: $0) }
+                .max() ?? 1
+            simulation.world.terrain?.unlockRings(upTo: furthest)
+        }
         // Or the same `.flower` file, still sitting in a message thread,
         // imports a second time into the new colony.
         simulation.world.importedShares.formUnion(importedShares)
@@ -169,6 +196,12 @@ public struct Simulation: Codable, Equatable, Sendable {
         SwarmSystem(),
         ThreatSystem(),
         PropolisSystem(),
+        // The colonies the player is not living in, once a season, and a
+        // swarm nobody followed finding itself a cavity. It writes to the map
+        // and never to the hive, and draws nothing from the colony's random
+        // stream, so where it stands cannot move the balance; it stands here
+        // so that the status still observes the finished state.
+        WildColonySystem(),
         ColonyStatusSystem(),
         LineageSystem(),
         // After the lineage, because two of its conditions read the record
@@ -337,18 +370,26 @@ public struct Simulation: Codable, Equatable, Sendable {
     /// flower that had faded came back at full vigour — alongside the one
     /// photographed to replace it in the same cell, so that cell's forage
     /// doubled. Its age is now carried onto the new colony's clock.
-    private mutating func carryOver(_ patch: FlowerPatch, fromDay previousDay: Int?) {
-        // The flowers are where they were; it is the colony that has started
-        // again, so each patch keeps the distance it had, and its cell with
-        // it. Phase 3 is where following a swarm starts meaning the garden is
-        // left behind.
+    ///
+    /// - Parameter standingWhereItIs: the patch's cell has already been
+    ///   measured from the new nest, so its distance is whatever that cell
+    ///   says. This is Phase 3: the flowers are where they were planted, the
+    ///   nest is somewhere else, and the bees now fly a kilometre and a half
+    ///   to the garden they used to live beside. Without it the patch keeps
+    ///   the distance it had, which is right when the nest has not moved.
+    mutating func carryOver(
+        _ patch: FlowerPatch, fromDay previousDay: Int?, standingWhereItIs: Bool = false
+    ) {
         let placement = placement(preferring: patch.cell, explicitDistance: patch.distanceMetres)
+        let distance = standingWhereItIs
+            ? (placement?.metresFromOrigin ?? patch.distanceMetres)
+            : patch.distanceMetres
         let carried = FlowerPatch(
             id: ids.next(),
             photoLocalIdentifier: patch.photoLocalIdentifier,
             species: patch.species,
             identificationConfidence: patch.identificationConfidence,
-            distanceMetres: patch.distanceMetres,
+            distanceMetres: distance,
             discoveredAt: patch.discoveredAt,
             registeredOnDay: previousDay.map { day in
                 patch.registeredOnDay.map { clock.day - (day - $0) }
@@ -656,23 +697,34 @@ public struct Simulation: Codable, Equatable, Sendable {
     /// Moves the colony to a new site.
     ///
     /// A wild colony cannot move house; it can only abscond, and this is
-    /// that. The adults go, and nothing else: the comb, the stores and every
-    /// larva stay in the old cavity. The bees arrive as a swarm does, with
-    /// what honey they could carry in their crops. Relocation used to move
-    /// everything, which no colony on earth can do, and it made a hard
-    /// decision free.
+    /// that. The adults go. The comb and every larva stay in the old cavity,
+    /// and so does every store beyond what a founding colony has. Relocation
+    /// used to move everything, which no colony on earth can do, and it made
+    /// a hard decision free.
+    ///
+    /// The colony sets up as a swarm does: `Hive.foundingComb`, and stores up
+    /// to `Hive.foundingStores` and never more than it had, so that moving is
+    /// never a way to fill a larder. It used to arrive in a bare cavity with
+    /// 0.12 honey a bee, and `beesim --follow` on 2026-12-24 put that at none
+    /// alive a year later out of 193: the same death as a followed swarm's,
+    /// for the same reason, written up at `newGame(fromSwarm:)`.
     public mutating func relocate(to location: HiveLocation) {
         let adults = world.hive.bees.filter(\.isAdult)
-        let carried = min(
-            world.hive.resources[.honey],
-            Double(adults.count) * config.honeyCarriedPerSwarmBee
-        )
+        var arriving = ResourcePool()
+        // In `ResourceKind`'s own order rather than the dictionary's.
+        for kind in ResourceKind.allCases {
+            guard let founding = Hive.foundingStores[kind] else { continue }
+            // Wax is the comb it is about to draw, not something it had to
+            // have saved.
+            let had = kind == .wax ? founding : world.hive.resources[kind]
+            arriving.add(min(had, founding), of: kind)
+        }
+        let carried = arriving[.honey]
 
         let lost = world.hive.bees.count - adults.count
         world.hive.bees = adults
-        world.hive.resources = ResourcePool()
-        world.hive.resources.add(carried, of: .honey)
-        world.hive.comb = Comb(workerCells: 0, droneCells: 0, capacity: location.type.maximumCells)
+        world.hive.resources = arriving
+        world.hive.comb = Hive.foundingComb(capacity: location.type.maximumCells)
         world.hive.propolisEnvelope = 0
         world.hive.location = location
         world.activeThreat = nil
@@ -969,6 +1021,10 @@ public struct Simulation: Codable, Equatable, Sendable {
         world.hive.pheromones.nasonov = 1.0
         world.pendingSwarm = nil
 
+        // A swarm that was still waiting to be followed has waited long
+        // enough: there is only ever one on offer.
+        releaseLastSwarm()
+
         // Read before ending her, so the swarm carries the number of the queen
         // who actually left rather than whoever the search happens to find.
         let departingNumber = world.lineage.reigning?.number
@@ -1148,10 +1204,10 @@ public struct Simulation: Codable, Equatable, Sendable {
 
     /// A new colony made from the swarm that just left this one.
     ///
-    /// The old queen, the bees who went with her, and the honey in their
-    /// crops, at a site of the player's choosing. Nothing else: no comb, no
-    /// stores, no brood. The garden comes too. This is what following the
-    /// swarm means, and it is the same starting position every real swarm has.
+    /// The old queen and the bees who went with her, at a site of the
+    /// player's choosing, founded as every colony in this game is founded.
+    /// No brood. The garden comes too. See `newGame(fromSwarm:)` for what a
+    /// swarm arrives with and why.
     public func followingSwarm(
         to location: HiveLocation,
         startingAt date: Date,
@@ -1178,6 +1234,26 @@ public struct Simulation: Codable, Equatable, Sendable {
 
     /// Builds a colony from a swarm — one that left this player's colony, or
     /// one somebody sent them.
+    ///
+    /// It begins where every colony in this game begins: with the first comb
+    /// drawn and a founding colony's stores, which is `Hive.newColony`'s
+    /// model of a swarm's first days in a cavity. The honey it carried is on
+    /// top of that, and the bees and the queen are the swarm's own.
+    ///
+    /// It used to begin with nothing but the honey it carried — a bare
+    /// cavity, "the same starting position every real swarm has" — and that
+    /// was fatal. Measured on 2026-12-24 with `beesim --follow`: of 193
+    /// followed swarms, 4% were alive a year later, and on the commit before
+    /// this one eleven of eleven were dead inside thirty days. A swarm left
+    /// with 0.12 honey a bee, about seven units; the 66 cells a new game
+    /// starts with cost thirty-seven. And carrying more did not save it: the
+    /// founding rule in `ConstructionSystem` turns everything above two
+    /// days' food into wax, faster than the wax can be drawn, so a swarm
+    /// given 54 units had 35 cells and no honey two days later and was dead
+    /// in a week, while the colony it had taken them from went from 84% alive
+    /// in a year to 38%. So the honey a swarm needs is not taken from the
+    /// colony it left: the parent's cost stays `honeyCarriedPerSwarmBee`,
+    /// which is what every recorded baseline was measured at.
     public static func newGame(
         fromSwarm swarm: DepartedSwarm,
         at location: HiveLocation,
@@ -1188,13 +1264,16 @@ public struct Simulation: Codable, Equatable, Sendable {
         inheritedOnDay: Int? = nil,
         importedShares: Set<String> = [],
         generation: Int = 1,
-        queenName: String? = nil
+        queenName: String? = nil,
+        on ground: Ground? = nil
     ) -> Simulation {
         var simulation = newGame(
             at: location, startingAt: date, config: config,
             seed: seed, inheriting: patches,
-            inheritedOnDay: inheritedOnDay, importedShares: importedShares
+            inheritedOnDay: inheritedOnDay, importedShares: importedShares,
+            on: ground
         )
+        let foundingDay = simulation.clock.day
 
         // The swarm's bees take fresh identifiers from this simulation.
         var bees: [Bee] = []
@@ -1217,17 +1296,16 @@ public struct Simulation: Codable, Equatable, Sendable {
         simulation.world.hive.bees = bees
         simulation.world.hive.genetics = swarm.genetics
         simulation.world.hive.queenIsMated = true
-        simulation.world.hive.resources = ResourcePool()
+        // The founding colony's comb and stores are already here, and any
+        // comb the cavity had in it: `newGame` saw to both. What the swarm
+        // carried is added to them.
         simulation.world.hive.resources.add(swarm.honeyCarried, of: .honey)
-        simulation.world.hive.comb = Comb(
-            workerCells: 0, droneCells: 0, capacity: location.type.maximumCells
-        )
 
         // Her number comes with her.
         let carried = swarm.queenNumber.map { number in
             var record = QueenRecord(
-                number: number, motherNumber: nil, emergedOnDay: 0,
-                matedOnDay: 0, patrilines: swarm.genetics.patrilines
+                number: number, motherNumber: nil, emergedOnDay: foundingDay,
+                matedOnDay: foundingDay, patrilines: swarm.genetics.patrilines
             )
             // And her name, if she was given one.
             record.name = queenName
@@ -1238,8 +1316,17 @@ public struct Simulation: Codable, Equatable, Sendable {
     }
 
     /// Clears the record of the last swarm once the player has decided.
-    public mutating func forgetLastSwarm() {
-        world.lastSwarm = nil
+    ///
+    /// - Parameter settling: whether the swarm finds a cavity on this map.
+    ///   True when the player let it go, which is what letting a swarm go
+    ///   means now. False when it was given to somebody else: it is on their
+    ///   map, not this one.
+    public mutating func forgetLastSwarm(settling: Bool = true) {
+        if settling {
+            releaseLastSwarm()
+        } else {
+            world.lastSwarm = nil
+        }
     }
 
     // MARK: - The world around the nest
@@ -1299,13 +1386,13 @@ public struct Simulation: Codable, Equatable, Sendable {
     /// For the paths that plant the country in bulk — a change of world seed,
     /// and migration — where doing it flower by flower would mean walking the
     /// patch list once per cell.
-    private mutating func clearWildPatchesUnderTheGarden() {
+    mutating func clearWildPatchesUnderTheGarden() {
         let plantedCells = Set(world.patches.compactMap { $0.isWild ? nil : $0.cell })
         guard !plantedCells.isEmpty else { return }
         world.patches.removeAll { $0.isWild && $0.cell.map(plantedCells.contains) == true }
     }
 
-    private mutating func replantWildFlowers() {
+    mutating func replantWildFlowers() {
         guard let discovered = world.terrain?.discovered else { return }
         let date = clock.date(atTick: clock.tick)
         for chunk in discovered {

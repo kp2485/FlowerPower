@@ -68,7 +68,9 @@ struct ShareSwarmView: View {
                         // so the player says. Without this the swarm stayed
                         // theirs to follow or give away again.
                         Button("I've Sent It") {
-                            store.letSwarmGo()
+                            // Given away, so it is on somebody else's map
+                            // and does not settle on this one.
+                            store.giveSwarmAway()
                             dismiss()
                         }
                         .frame(maxWidth: .infinity)
@@ -172,7 +174,7 @@ struct ReceiveSwarmView: View {
                              ? "This swarm can be your first colony."
                              : store.isCollapsed
                                 ? "Your last colony is gone. This swarm can be the next."
-                                : "Taking this swarm replaces your current colony. Your garden stays.")
+                                : "You would go with this swarm. The colony you have now stays on the map and carries on without you.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
@@ -211,18 +213,29 @@ struct ReceiveSwarmView: View {
                 }
             }
             .confirmationDialog(
-                "Replace your colony?", isPresented: $isConfirmingReplace, titleVisibility: .visible
+                "Leave your colony?", isPresented: $isConfirmingReplace, titleVisibility: .visible
             ) {
-                Button("Replace It", role: .destructive) { isChoosingSite = true }
+                Button("Go With the Swarm", role: .destructive) { isChoosingSite = true }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("Your current colony and everything it has built will be gone. Your flowers stay.")
+                Text("You will go with the new swarm to a cavity on your map. The colony you have now stays where it is, on its own, and the garden stays where it is planted.")
             }
             .sheet(isPresented: $isChoosingSite) {
-                NewColonyView(reason: .firstColony) { site in
-                    store.adoptSwarm(share, at: HiveLocation(type: site))
-                    adopted = true
-                    isChoosingSite = false
+                let options = store.siteOptions()
+                // Before the first colony there is no map yet: the colony the
+                // store holds is a placeholder, and its country with it.
+                if options.isEmpty || store.needsSetup {
+                    NewColonyView(reason: .firstColony) { site in
+                        store.adoptSwarm(share, at: HiveLocation(type: site))
+                        adopted = true
+                        isChoosingSite = false
+                    }
+                } else {
+                    SiteChooserView(reason: .adoptingSwarm, options: options) { site in
+                        store.adoptSwarm(share, atSiteAt: site.chunk)
+                        adopted = true
+                        isChoosingSite = false
+                    }
                 }
             }
         }

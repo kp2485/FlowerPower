@@ -188,6 +188,9 @@ struct ReportDigestTests {
         .threatEnded(.hornet), .swarmPreparing(departsOnDay: 4), .swarmAbandoned,
         .postureAdopted(.instinct), .entranceSealed(false), .honeyTaken(8),
         .fed(3), .combAdded(cells: 200), .colonyDivided(beesLeft: 300),
+        .swarmSettled(place: "Long Covert"),
+        .wildColonyLost(place: "Long Covert", during: .winter),
+        .wildColonyFaltered(place: "Long Covert"), .wildColonyRecovered(place: "Long Covert"),
         .milestone(.firstFlower)
     ]
 

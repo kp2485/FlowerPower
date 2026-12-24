@@ -27,8 +27,31 @@ public struct WorldGenerator: Equatable, Sendable {
 
     public let seed: UInt64
 
-    public init(seed: UInt64) {
+    /// Which parish of the country the nest is standing in.
+    ///
+    /// Every coordinate this type is asked about is measured from the nest,
+    /// because that is how the whole engine counts. The country itself does
+    /// not move when a colony does, so the generator has to know where on it
+    /// the nest is: a coordinate is shifted by this before it is hashed, and
+    /// the answer comes back in the nest's terms again. Zero for a colony
+    /// that has never moved, which is every colony before Phase 3 — so an old
+    /// save draws exactly the map it always drew. See `Terrain.recentre(on:)`.
+    public let origin: ChunkCoordinate
+
+    public init(seed: UInt64, origin: ChunkCoordinate = .origin) {
         self.seed = seed
+        self.origin = origin
+    }
+
+    /// A parish in the country's own terms rather than the nest's.
+    func absolute(_ chunk: ChunkCoordinate) -> ChunkCoordinate {
+        ChunkCoordinate(q: chunk.q + origin.q, r: chunk.r + origin.r)
+    }
+
+    /// A cell in the country's own terms. Chunk centres are a lattice, so the
+    /// shift for a cell is simply the centre of the parish the nest is in.
+    func absolute(_ cell: HexCoordinate) -> HexCoordinate {
+        cell + origin.centre
     }
 
     // MARK: - The hash
@@ -87,6 +110,7 @@ public struct WorldGenerator: Equatable, Sendable {
     /// at this scale nobody can tell it from Perlin. The smoothstep is what
     /// stops the biome boundaries following the lattice.
     func field(_ field: Field, at chunk: ChunkCoordinate) -> Double {
+        let chunk = absolute(chunk)
         let scale = Double(Self.featureChunks)
         let x = Double(chunk.q) / scale
         let y = Double(chunk.r) / scale
@@ -239,8 +263,11 @@ public struct WorldGenerator: Equatable, Sendable {
         var ranked: [Ranked] = []
         ranked.reserveCapacity(cells.count)
         for (position, cell) in cells.enumerated() {
+            // Hashed where the cell is in the country, kept where it is from
+            // the nest: the hedge stays in its field when the colony moves.
+            let place = absolute(cell)
             let key = Self.hash(
-                seed: seed, salt: WildSalt.placement.rawValue, q: cell.q, r: cell.r
+                seed: seed, salt: WildSalt.placement.rawValue, q: place.q, r: place.r
             )
             ranked.append(Ranked(position: position, cell: cell, key: key))
         }
@@ -259,15 +286,16 @@ public struct WorldGenerator: Equatable, Sendable {
         var seeds: [WildPatchSeed] = []
         seeds.reserveCapacity(chosen.count)
         for entry in chosen {
+            let place = absolute(entry.cell)
             let draw = Self.hash(
-                seed: seed, salt: WildSalt.species.rawValue, q: entry.cell.q, r: entry.cell.r
+                seed: seed, salt: WildSalt.species.rawValue, q: place.q, r: place.r
             )
             let index = Int(draw % UInt64(weighted.count))
             // A stand is 0.7 to 1.3 of the biome's base. Enough that two hedges
             // are not the same hedge; not enough that the ground's character
             // comes from the dice.
             let size = Self.unit(
-                seed: seed, salt: WildSalt.size.rawValue, q: entry.cell.q, r: entry.cell.r
+                seed: seed, salt: WildSalt.size.rawValue, q: place.q, r: place.r
             )
             seeds.append(WildPatchSeed(
                 cell: entry.cell,
@@ -351,6 +379,7 @@ public struct WorldGenerator: Equatable, Sendable {
     /// Drawn from the same hash as the fields, on its own salts, so a chunk's
     /// name is as reproducible as its biome.
     func name(for biome: Biome, at coordinate: ChunkCoordinate) -> String {
+        let coordinate = absolute(coordinate)
         let nouns = Self.nouns(for: biome)
         let noun = nouns[Self.index(seed: seed, salt: 11, coordinate: coordinate, count: nouns.count)]
 

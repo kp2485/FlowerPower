@@ -154,15 +154,35 @@ struct DecisionTests {
         var simulation = thriving()
         for _ in 0..<20 { _ = simulation.stepDay() }
         let adults = simulation.hive.adultCount
+        let honey = simulation.hive.resources[.honey]
+        let founding = try! #require(Hive.foundingStores[.honey])
         #expect(simulation.hive.broodCount > 0)
+        #expect(honey > founding, "needs stores to lose")
 
         simulation.relocate(to: HiveLocation(type: .cave))
 
         #expect(simulation.hive.adultCount == adults)
         #expect(simulation.hive.broodCount == 0)
-        #expect(simulation.hive.comb.builtCells == 0)
+        // It starts again as a founding colony does, and no better.
+        #expect(simulation.hive.comb.builtCells
+                == Hive.foundingComb(capacity: HiveLocationType.cave.maximumCells).builtCells)
         #expect(simulation.hive.location.type == .cave)
-        #expect(simulation.hive.resources[.honey] <= Double(adults) * SimulationConfig.standard.honeyCarriedPerSwarmBee + 0.001)
+        #expect(simulation.hive.resources[.honey] == founding)
+    }
+
+    /// Otherwise the answer to an empty larder in February is to move house.
+    @Test("A colony that moves arrives with no more than it had")
+    func movingNeverFillsALarder() {
+        var simulation = thriving()
+        simulation.mutateWorld { world in
+            world.hive.resources[.honey] = 4
+            world.hive.resources[.pollen] = 1
+        }
+
+        simulation.relocate(to: HiveLocation(type: .cave))
+
+        #expect(simulation.hive.resources[.honey] == 4)
+        #expect(simulation.hive.resources[.pollen] == 1)
     }
 
     // MARK: - Swarming
@@ -624,7 +644,9 @@ struct DecisionTests {
     }
 
     /// The swarm that leaves is kept so the player may go with it, and the
-    /// colony it founds starts exactly as a real swarm does.
+    /// colony it founds starts as every colony here does: the first comb
+    /// drawn, a founding colony's stores, and what the swarm carried on top.
+    /// It used to start in a bare cavity, and none of them lived a month.
     @Test("Following the swarm founds a colony from it")
     func followTheSwarm() throws {
         var simulation = thriving()
@@ -649,8 +671,10 @@ struct DecisionTests {
         #expect(followed.hive.isQueenright)
         #expect(followed.hive.queenIsMated)
         #expect(followed.hive.broodCount == 0)
-        #expect(followed.hive.comb.builtCells == 0)
-        #expect(abs(followed.hive.resources[.honey] - 5) < 0.001)
+        let founding = Hive.foundingComb(capacity: followed.hive.comb.capacity)
+        #expect(followed.hive.comb.builtCells == founding.builtCells)
+        #expect(abs(followed.hive.resources[.honey] - (Hive.foundingStores[.honey]! + 5)) < 0.001)
+        #expect(followed.hive.resources[.pollen] == Hive.foundingStores[.pollen])
         #expect(followed.patches.count == simulation.patches.count, "the garden comes too")
         #expect(followed.world.lineage.generation == simulation.world.lineage.generation + 1)
         #expect(followed.world.lineage.reigning?.number == simulation.world.lineage.reigning?.number,

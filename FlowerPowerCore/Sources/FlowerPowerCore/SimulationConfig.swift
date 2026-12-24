@@ -621,6 +621,17 @@ public struct SimulationConfig: Codable, Equatable, Sendable {
     public var swarmDepartureShare: Double = 0.6
     public var honeyCarriedPerSwarmBee: Double = 0.12
 
+    /// Days a swarm nobody has followed stays on offer before it finds a
+    /// cavity of its own and becomes a colony on the map.
+    ///
+    /// A real swarm hangs in a tree for hours, a few days at the outside. A
+    /// simulated day is two real hours, so the true figure would close the
+    /// question before most players had seen it; forty-five days is a little
+    /// under four real days in summer, which is long enough for somebody who
+    /// looks in at the weekend and short enough that the swarm is on the map
+    /// the same season it left.
+    public var swarmLingerDays: Int = 45
+
     // MARK: - The answers to congestion
 
     /// How much room one `addComb` gives, as a fraction of the site's natural
@@ -1083,6 +1094,7 @@ extension SimulationConfig {
         honeyCarriedPerSwarmBee = try read(
             .honeyCarriedPerSwarmBee, defaults.honeyCarriedPerSwarmBee
         )
+        swarmLingerDays = max(1, try read(.swarmLingerDays, defaults.swarmLingerDays))
 
         // The answers to congestion
         combExtensionStep = try read(.combExtensionStep, defaults.combExtensionStep)

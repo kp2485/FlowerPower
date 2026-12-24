@@ -60,6 +60,19 @@ struct Options {
     /// neighbours, so the row measures the biome rather than one map.
     var biome: String?
 
+    /// Measure the table of wild colony fates, or check the one compiled in.
+    /// See `Fates.swift`. Both run in the world, which is the only place a
+    /// wild colony lives.
+    var fates = false
+    var fatesCheck = false
+    var siteTrials = 200
+
+    /// Play out the choice a swarm puts to the player, each way. See
+    /// `Following.swift`.
+    var follow = false
+    /// With `--follow`: write out this one trial instead of counting them all.
+    var followTrace: Int?
+
     /// Ad-hoc config overrides, so a knob can be swept without a rebuild.
     /// `--set pheromoneDilutionScale=45 --set swarmCongestionThreshold=0.55`
     var overrides: [String: Double] = [:]
@@ -93,6 +106,26 @@ struct Options {
                 options.world = true
                 index += 1
                 continue
+            case "--fates":
+                options.fates = true
+                options.world = true
+                index += 1
+                continue
+            case "--fates-check":
+                options.fatesCheck = true
+                options.world = true
+                index += 1
+                continue
+            case "--follow":
+                options.follow = true
+                options.world = true
+                index += 1
+                continue
+            case "--follow-trace":
+                options.followTrace = Int(value ?? "")
+                options.follow = true
+                options.world = true
+            case "--site-trials": options.siteTrials = Int(value ?? "") ?? options.siteTrials
             case "--list":
                 index += 1
                 continue
@@ -247,6 +280,36 @@ func stockPatches(_ count: Int, tag: String) {
             )
         }
     }
+}
+
+// MARK: - Fates
+
+if options.fates || options.fatesCheck {
+    let trials = options.trials > 0 ? options.trials : 300
+    if options.fates {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        Fates.measure(
+            trials: trials, siteTrials: options.siteTrials, config: options.config,
+            start: start, date: formatter.string(from: Date())
+        )
+    } else {
+        Fates.check(trials: trials, config: options.config, start: start)
+    }
+    exit(0)
+}
+
+// MARK: - Following
+
+if options.follow {
+    Following.report(
+        trials: options.trials > 0 ? options.trials : 200,
+        config: options.config, palette: palette,
+        patches: options.patches, restockEvery: options.restockEvery, start: start,
+        trace: options.followTrace.map { ($0, options.every) }
+    )
+    exit(0)
 }
 
 // MARK: - Trial mode

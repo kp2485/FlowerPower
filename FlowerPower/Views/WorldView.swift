@@ -78,6 +78,15 @@ struct WorldView: View {
         snapshot.wildPatches.first { $0.id == selectedWildID }
     }
 
+    /// A cavity the player tapped: an empty one, or one with a colony in it.
+    /// By parish and looked up live, as the wild stand is, so a colony that
+    /// goes quiet while the card is open says so.
+    @State private var selectedSiteID: ChunkCoordinate?
+
+    private var selectedSite: MapSite? {
+        snapshot.terrain?.sites.first { $0.chunk == selectedSiteID }
+    }
+
     /// Every chunk the map draws.
     ///
     /// Everything the colony has been to, in the order it came to know it —
@@ -107,10 +116,17 @@ struct WorldView: View {
                             onSelectChunk: {
                                 selectedChunk = $0
                                 selectedWildID = nil
+                                selectedSiteID = nil
                             },
                             onSelectWild: {
                                 selectedWildID = $0.id
                                 selectedChunk = nil
+                                selectedSiteID = nil
+                            },
+                            onSelectSite: {
+                                selectedSiteID = $0.chunk
+                                selectedChunk = nil
+                                selectedWildID = nil
                             },
                             onPhotograph: onPhotograph,
                             bloomingCell: $bloomingCell
@@ -123,6 +139,10 @@ struct WorldView: View {
                                 plantable: terrain.emptyCells.contains { $0.cell == wild.cell }
                                     ? { onPhotograph(wild.cell) } : nil
                             ) { selectedWildID = nil }
+                        }
+
+                        if let site = selectedSite {
+                            SiteCard(site: site) { selectedSiteID = nil }
                         }
 
                         if let chunk = selectedChunk {
@@ -170,6 +190,10 @@ struct WorldView: View {
             .onChange(of: store.colonyChanges) { _, _ in
                 selectedChunk = nil
                 selectedWildID = nil
+                selectedSiteID = nil
+                // The nest has moved and the map with it: start from the
+                // whole of it again rather than from where the old one was.
+                camera = MapCamera()
             }
             .sheet(item: $selectedPatch) { patch in
                 FlowerDetailView(patch: patch)
@@ -220,6 +244,12 @@ private struct GroundHeader: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(terrain.homeBiome.displayName)
                 .font(.headline)
+
+            // Where the nest actually is, when the ground decided it.
+            if let feature = terrain.nestFeature {
+                Text("The nest is in \(feature.displayName).")
+                    .font(.subheadline)
+            }
 
             Text(terrain.homeBiome.summary)
                 .font(.subheadline)
@@ -277,6 +307,75 @@ private struct NeighbourCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
+    }
+}
+
+/// A cavity on the map, after a tap on it: who is in it, or what is left.
+private struct SiteCard: View {
+
+    let site: MapSite
+    var onDismiss: () -> Void
+
+    private var roomFraction: Double {
+        let largest = HiveLocationType.allCases.map(\.maximumCells).max() ?? 1
+        return Double(site.siteType.maximumCells) / Double(largest)
+    }
+
+    /// Who lives there, or why nobody does.
+    private var occupantLine: String {
+        if let colony = site.colony {
+            let queen = colony.queenTitle.map { " \($0) was laying when you last saw it." } ?? ""
+            return colony.summary + queen
+        }
+        switch site.past {
+        case .stayedBehind: return "The colony you left here is gone."
+        case .swarm: return "The swarm that settled here is gone."
+        case .died: return "A colony of yours died here."
+        case .abandoned: return "You left this nest."
+        case nil: return "Empty. A swarm could settle here."
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(site.title)
+                    .font(.headline)
+                Spacer()
+                Button("Close", systemImage: "xmark", action: onDismiss)
+                    .labelStyle(.iconOnly)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+
+            Text("\(site.placeName), \(site.biome.displayName.lowercased()). \(MapDistance.text(metres: site.distanceMetres, direction: site.direction)).")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Label(occupantLine, systemImage: site.colony == nil ? "hexagon" : "hexagon.fill")
+                .font(.subheadline)
+                .foregroundStyle(site.colony?.state == .thriving ? Theme.honey : Theme.propolis)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if site.colony == nil, site.combLeft > 0 {
+                Text("\(site.combLeft.counted("cell")) of drawn comb still in it. A swarm that settles here starts with them.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            HStack(spacing: 16) {
+                SiteTrait(label: "Room", value: roomFraction, tint: Theme.comb)
+                SiteTrait(label: "Warmth", value: site.siteType.insulation, tint: Theme.honey)
+                SiteTrait(label: "Safety", value: site.siteType.defensibility, tint: Theme.healthy)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -376,6 +475,7 @@ private struct WorldMap: View {
     var onSelectPatch: (PatchSummary) -> Void
     var onSelectChunk: (Chunk?) -> Void
     var onSelectWild: (PatchSummary) -> Void
+    var onSelectSite: (MapSite) -> Void
     var onPhotograph: (HexCoordinate?) -> Void
     @Binding var bloomingCell: HexCoordinate?
 
@@ -438,6 +538,29 @@ private struct WorldMap: View {
         for patch in snapshot.wildPatches {
             if let cell = patch.cell { found[cell] = patch }
         }
+        return found
+    }
+
+    /// Flowers the player planted that are not in the garden: the gardens of
+    /// nests the colony has left. They are still where they were planted, the
+    /// bees still fly to them, and they are still the player's photographs.
+    private var plantedElsewhere: [HexCoordinate: PatchSummary] {
+        let garden = Set(terrain.garden.map(\.cell))
+        var found: [HexCoordinate: PatchSummary] = [:]
+        for patch in snapshot.patches {
+            guard let cell = patch.cell, !garden.contains(cell) else { continue }
+            // Two can share a cell after years of moves. The one with more
+            // life in it is the one to show.
+            if let held = found[cell], held.vigour >= patch.vigour { continue }
+            found[cell] = patch
+        }
+        return found
+    }
+
+    /// Every cavity on known ground, by the cell it is drawn in.
+    private var sitesByCell: [HexCoordinate: MapSite] {
+        var found: [HexCoordinate: MapSite] = [:]
+        for site in terrain.sites { found[site.cell] = site }
         return found
     }
 
@@ -545,7 +668,10 @@ private struct WorldMap: View {
     /// Fades in whatever ground has been found since the map was last seen.
     private func revealNewGround() {
         let current = chunks.map(\.coordinate)
-        let key = { (chunk: ChunkCoordinate) in "\(chunk.q),\(chunk.r)" }
+        // By where the ground is rather than where it is from the nest, so
+        // that a colony moving house does not make the whole map new.
+        let origin = terrain.origin
+        let key = { (chunk: ChunkCoordinate) in "\(chunk.q + origin.q),\(chunk.r + origin.r)" }
         let currentKeys = Set(current.map(key))
         // The first time, everything is simply there: nothing has been found,
         // the map is just being looked at for the first time.
@@ -617,6 +743,40 @@ private struct WorldMap: View {
             context.fill(
                 Path(ellipseIn: dot),
                 with: .color(Theme.pollen.opacity(max(0, min(1, patch.vigour))))
+            )
+        }
+
+        // The gardens of nests the colony has left. The same dot, a little
+        // smaller and with no cell outlined round it: a flower, but not a
+        // place to plant another.
+        for (cell, patch) in plantedElsewhere {
+            let dot = layout.dot(at: cell, fraction: 0.34)
+            context.fill(Path(ellipseIn: dot), with: .color(Theme.wax))
+            context.fill(
+                Path(ellipseIn: dot),
+                with: .color(Theme.pollen.opacity(max(0, min(1, patch.vigour))))
+            )
+        }
+
+        // Cavities. A ring in the cell: empty for an empty one, filled in
+        // honey where a colony is living — solid when it is thriving, pale
+        // when it is quiet — and in wax where one died and left its comb.
+        // Under the wild marks, so a stand growing at the foot of the oak is
+        // still drawn.
+        for site in terrain.sites {
+            let ring = Path(ellipseIn: layout.dot(at: site.cell, fraction: 0.74))
+            if let colony = site.colony {
+                context.fill(
+                    ring,
+                    with: .color(Theme.honeyFill.opacity(colony.state == .thriving ? 0.95 : 0.4))
+                )
+            } else if site.combLeft > 0 {
+                context.fill(ring, with: .color(Theme.wax.opacity(0.85)))
+            }
+            context.stroke(
+                ring,
+                with: .color(Theme.propolis.opacity(site.colony == nil ? 0.7 : 1)),
+                lineWidth: max(1, layout.radius * (site.colony == nil ? 0.09 : 0.14))
             )
         }
 
@@ -720,6 +880,21 @@ private struct WorldMap: View {
         let garden = terrain.garden.first { $0.cell == cell }
         if let garden, let patch = patch(in: garden) {
             onSelectPatch(patch)
+            return
+        }
+
+        // A flower in a garden the colony has left: still a photograph, and
+        // it opens as one.
+        if let elsewhere = plantedElsewhere[cell] {
+            onSelectPatch(elsewhere)
+            return
+        }
+
+        // A cavity, with or without a colony in it. Ahead of a wild stand in
+        // the same cell: there is one cavity to a parish and thirty-six other
+        // cells to find a hedge in.
+        if let site = sitesByCell[cell] {
+            onSelectSite(site)
             return
         }
 
@@ -875,6 +1050,24 @@ private struct WorldMap: View {
                 Text("\(terrain.rumoured.count.counted("stretch", plural: "stretches")) of country the dancers have pointed at and nobody has been to.")
             }
 
+            // Colonies first: they are news. Empty cavities after, nearest
+            // first, since there is one in most parishes.
+            ForEach(sitesForReading) { site in
+                Button {
+                    onSelectSite(site)
+                } label: {
+                    Text(Self.label(for: site))
+                }
+            }
+
+            ForEach(plantedElsewhereForReading, id: \.id) { patch in
+                Button {
+                    onSelectPatch(patch)
+                } label: {
+                    Text("\(patch.speciesName), in a garden you left, \(MapDistance.text(metres: patch.distanceMetres)) from the nest.")
+                }
+            }
+
             // One line per stretch of country rather than one per stand:
             // there are hundreds of these and a list of them is not a map. A
             // parish and what is out in it is what a forager would say.
@@ -903,6 +1096,31 @@ private struct WorldMap: View {
                     Text("\(group.count.counted("empty cell")) in ring \(group.ring) of the garden. Photograph a flower to plant one.")
                 }
             }
+        }
+    }
+
+    private var sitesForReading: [MapSite] {
+        let colonies = terrain.sites.filter { $0.colony != nil }
+        let empty = terrain.sites.filter { $0.colony == nil }
+            .sorted { $0.distanceMetres < $1.distanceMetres }
+        return colonies + empty
+    }
+
+    private static func label(for site: MapSite) -> String {
+        let place = "\(site.title), \(site.placeName), "
+            + "\(MapDistance.text(metres: site.distanceMetres, direction: site.direction))."
+        if let colony = site.colony { return "\(place) \(colony.summary)" }
+        return site.combLeft > 0
+            ? "\(place) Empty, with \(site.combLeft.counted("cell")) of old comb."
+            : "\(place) An empty cavity."
+    }
+
+    /// In the order the patches are held, which is the order they were
+    /// planted, so the reading is the same from one tick to the next.
+    private var plantedElsewhereForReading: [PatchSummary] {
+        let shown = plantedElsewhere
+        return snapshot.patches.filter { patch in
+            patch.cell.flatMap { shown[$0]?.id } == patch.id
         }
     }
 

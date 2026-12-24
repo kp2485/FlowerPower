@@ -82,9 +82,17 @@ struct SettingsView: View {
                 }
             }
             .sheet(isPresented: $isRelocating) {
-                NewColonyView(reason: .relocating, currentSite: store.snapshot.nest.siteType) { site in
-                    store.relocateHive(to: HiveLocation(type: site))
-                    isRelocating = false
+                let options = store.siteOptions()
+                if options.isEmpty {
+                    NewColonyView(reason: .relocating, currentSite: store.snapshot.nest.siteType) { site in
+                        store.relocateHive(to: HiveLocation(type: site))
+                        isRelocating = false
+                    }
+                } else {
+                    SiteChooserView(reason: .relocating, options: options) { site in
+                        store.relocateHive(toSiteAt: site.chunk)
+                        isRelocating = false
+                    }
                 }
             }
             .sheet(isPresented: $isAskingForForage) {
