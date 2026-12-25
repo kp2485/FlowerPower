@@ -256,6 +256,7 @@ struct DepartedSwarmCard: View {
 
     let swarm: DepartedSwarmSummary
     @Environment(GameStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
     @State private var isChoosingSite = false
     @State private var isGifting = false
     @State private var answers = 0
@@ -312,6 +313,7 @@ struct DepartedSwarmCard: View {
                         store.followSwarm(to: HiveLocation(type: site))
                         answers += 1
                         isChoosingSite = false
+                        dismiss()
                     }
                 } else {
                     SiteChooserView(
@@ -321,6 +323,11 @@ struct DepartedSwarmCard: View {
                         store.followSwarm(toSiteAt: site.chunk)
                         answers += 1
                         isChoosingSite = false
+                        // Going with a swarm changes everything on the
+                        // screen behind. Leaving this sheet up to say "That
+                        // has been answered" stood between the player and
+                        // the colony they had just moved into.
+                        dismiss()
                     }
                 }
             }
@@ -343,6 +350,7 @@ struct WildSwarmCard: View {
 
     let swarm: MapSwarm
     @Environment(GameStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
 
     private var lingerLine: String {
         swarm.daysLeft <= 0
@@ -370,7 +378,9 @@ struct WildSwarmCard: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
-            WildSwarmActions()
+            // As with a swarm of the player's own: once they have gone with
+            // it the sheet this card is in has nothing left to say.
+            WildSwarmActions { dismiss() }
         }
         .card()
     }
@@ -380,6 +390,10 @@ struct WildSwarmCard: View {
 /// first one opens. Shared by the decision card and the colony's card on the
 /// map, so the question is answered the same way from both.
 struct WildSwarmActions: View {
+
+    /// What to do once the player has gone with the swarm. The decision
+    /// card closes its sheet; the map's card has no sheet to close.
+    var onFollowed: () -> Void = {}
 
     @Environment(GameStore.self) private var store
     @State private var isChoosingSite = false
@@ -428,6 +442,7 @@ struct WildSwarmActions: View {
                 store.followWildSwarm(toSiteAt: site.chunk)
                 answers += 1
                 isChoosingSite = false
+                onFollowed()
             }
             .childSheet()
         }

@@ -317,6 +317,8 @@ struct MeterView: View {
     var tint: Color = Theme.honey
     var symbolName: String?
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
@@ -328,15 +330,26 @@ struct MeterView: View {
                 Text(label)
                     .font(.subheadline.weight(.medium))
                 Spacer()
-                if let caption {
+                if let caption, !dynamicTypeSize.isAccessibilitySize {
                     Text(caption)
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
                         // The label wraps; the number must not, or a reading
-                        // at the accessibility sizes becomes "12 patri…".
+                        // becomes "12 patri…".
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                 }
+            }
+
+            // At the accessibility sizes one line beside the label is not
+            // room enough for a sentence: "3.5 kg of the 6.8 kg needed" came
+            // out as "3.5 kg of the 6.8 kg n…". It gets a line of its own
+            // there and as many more as it needs.
+            if let caption, dynamicTypeSize.isAccessibilitySize {
+                Text(caption)
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             GeometryReader { geometry in

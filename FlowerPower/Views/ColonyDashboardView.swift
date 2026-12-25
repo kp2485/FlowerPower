@@ -1011,6 +1011,8 @@ private struct DecisionSheet: View {
     let onRelocate: () -> Void
     let onDone: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -1021,6 +1023,10 @@ private struct DecisionSheet: View {
             }
             .background(Color(.systemGroupedBackground))
             .navigationTitle(kind.title)
+            // A large title is one line and grows with the text size, so at
+            // the accessibility sizes it read "A Swarm Has L…". In the bar it
+            // stays a size that fits.
+            .navigationBarTitleDisplayMode(dynamicTypeSize.isAccessibilitySize ? .inline : .automatic)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done", action: onDone)

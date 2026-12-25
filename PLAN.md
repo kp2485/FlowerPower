@@ -2065,6 +2065,99 @@ build from a handful), so it is Kyle's call and one setting,
   The app's own unit tests (`xcodebuild test`) were not run; the phone
   app, the watch app and a signed device build all compile.
 
+### 2026-12-25 — the living world, checked: what was left unlooked-at
+
+The entry above ended with a list of what nobody had looked at. This is
+that list, gone through in the simulator on the phone app. Nine things
+came out of it and are fixed, a tenth is written and not yet seen
+working, and the rest held.
+
+**A debate that fails.** A save was made whose scouts never reach the
+quorum (the same twelve cavities, a different draw: 15 for one hollow oak,
+12 for the church wall, after sixty rounds). The card says "The scouts
+could not agree — six days of dancing and no cavity has 49 scouts at it",
+the chooser shows where it stood, and the swarm can still be led.
+
+**Overruling the scouts.** With the scouts agreed on the Church Wall, a
+hollow oak was picked instead. The chooser says so above the list, the
+question says "The scouts chose the Church Wall at the Almshouses at
+Hallowfield. You are taking them somewhere else", and the colony that
+comes up afterwards is the swarm's, in the oak, with its laying queen.
+
+**What that walk found, fixed:**
+
+- After going with a swarm the sheet stayed up to say "That has been
+  answered", between the player and the colony they had just moved into.
+  It closes itself now.
+- The chooser's heading went on saying "The swarm's scouts are out looking
+  at cavities" after they had agreed, and after they had failed. It
+  follows the debate: "have chosen a cavity", "could not agree on a
+  cavity".
+- The second asking said "The scouts have not agreed yet" of a debate that
+  was over. For one that failed it says "The scouts never agreed".
+
+**Dark mode** was looked at on the Colony screen, the swarm sheet, the
+chooser and its tally, the World tab with a parish card open, and Stores.
+Nothing to change.
+
+**Large text** (accessibility-large) on the same screens. The Colony
+screen keeps every word, as it was built to. Three places lost words, and
+do not now:
+
+- The decision sheets' large title: "A Swarm Has L…". At the
+  accessibility sizes the title sits in the bar, where it fits.
+- The scouts' tally: three things on a line, and what gave was the place
+  ("the Almsh…", "Low Spi…") on the one screen that is about which cavity
+  is which. Name, place and count are a line each at those sizes.
+- `MeterView`'s caption: "3.5 kg of the 6.8 kg n…". It takes a line of its
+  own under the label at those sizes. Every meter in the app gets this.
+
+**The watch** was run in the Series 12 simulator on the same save. It
+opens on the colony's decision ("Ground they have not seen", the dancers
+pointing at twenty stretches nobody has been to) with nothing cut off.
+Following a swarm is deliberately not on the watch, so the debate is not
+there to check. One screen was looked at, not the whole app.
+
+**The widgets** were looked at in the Home Screen gallery, small and
+medium, on the same save. The medium one is right. The small one was not,
+and none of it came from the living world: it came from counting the
+colony at its real size, which nobody had then looked at on a widget.
+
+- The status broke across two lines as "Strug-" over "gling". One line
+  now, shrinking a little before it would break.
+- The reading beside the bar had half a small widget's width, and
+  "8,200 bees" came out "8,20…". On the small widget it sits over the bar
+  with the whole width.
+- Under a gauge that reads "8,200 bees" both sizes then said "8,200"
+  again. When the gauge is the bees, the row under it is the honey alone.
+
+Lock Screen widgets and the watch complication were not put on a face.
+
+**Seen, and not settled.**
+
+- A swarm that is followed arrives with 4,000 cells of comb, 2,500 of
+  them empty, on its first day. A real swarm arrives with wax in its
+  bodies and nothing built. It is how a founding colony has always
+  started here and it is a constant, so it is written down rather than
+  changed: taking it away is a balance change, and wants `beesim` before
+  and after.
+- Going with a swarm from a colony on the map had the same fault as going
+  with one's own: the sheet stayed up afterwards. The same fix is in
+  (`WildSwarmActions` tells its card, and the card closes the sheet), and
+  it builds, but no save to hand had such a swarm on offer, so nobody has
+  watched it close.
+- The Colony screen's decision cards reach the simulator's accessibility
+  reader as one "2 decisions" group with no buttons inside it. Whether
+  VoiceOver can reach each card was not settled; it needs VoiceOver
+  itself, on a phone.
+
+**The app's own unit tests**, which the entry above said were not run:
+24 tests in 5 suites, no failures (`xcodebuild test
+-only-testing:FlowerPowerTests`, iPad simulator). The UI tests were not
+run. The engine is untouched by any of this, so its 896 stand.
+
+Not walked through on a phone: all of this was seen in the simulator.
+
 ## 3. What is next
 
 ### Immediately, and only on a Mac
