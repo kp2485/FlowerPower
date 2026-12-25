@@ -84,7 +84,7 @@ struct RestoreBackupView: View {
                 LabeledContent("Colony", value: summary.status.displayName)
                 LabeledContent("Day", value: "\(summary.day + 1)")
                 LabeledContent("Season", value: summary.season.rawValue.capitalized)
-                LabeledContent("Bees", value: "\(summary.beeCount)")
+                LabeledContent("Bees", value: summary.beeCount.asBees)
                 LabeledContent("Flowers", value: "\(summary.flowerCount)")
                 if summary.photographCount > 0 {
                     LabeledContent("Photographs", value: "\(summary.photographCount)")
@@ -109,7 +109,7 @@ struct RestoreBackupView: View {
                 Section {
                     LabeledContent("Colony", value: store.snapshot.status.displayName)
                     LabeledContent("Day", value: "\(store.snapshot.displayDay)")
-                    LabeledContent("Bees", value: "\(store.snapshot.population.total)")
+                    LabeledContent("Bees", value: store.snapshot.population.total.asBees)
                     LabeledContent("Flowers", value: "\(store.snapshot.patches.count)")
                 } header: {
                     Text("On This Phone")

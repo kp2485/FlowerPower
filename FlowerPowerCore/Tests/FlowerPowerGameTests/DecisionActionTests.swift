@@ -417,7 +417,8 @@ struct DecisionActionTests {
 
         let news = ColonyNews.between(before: before, after: after)
         #expect(news?.identifier.hasPrefix("feed-") == true)
-        #expect(news?.body.contains("140") == true)
+        // 140 of the engine's units, said as the weight it is.
+        #expect(news?.body.contains("5.6 kg") == true)
         #expect(ColonyNews.between(before: after, after: after) == nil)
     }
 

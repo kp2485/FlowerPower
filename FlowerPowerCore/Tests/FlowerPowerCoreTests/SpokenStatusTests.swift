@@ -170,16 +170,19 @@ struct SpokenStatusTests {
         #expect(ColonySnapshot.spokenRounding(of: 12_640) == 13_000)
     }
 
-    /// Under a hundred the exact figure is the interesting part — the
-    /// difference between sixty bees and forty is the difference between a
-    /// cluster and an ending — and above it nobody can hold the digits anyway.
+    /// Under a thousand the exact figure is the interesting part — the
+    /// difference between six hundred bees and four hundred is the difference
+    /// between a cluster and an ending — and above it nobody can hold the
+    /// digits anyway. The figure is the colony the model stands for, sixty to
+    /// each bee the engine follows (`ColonyScale`).
     @Test("A small colony is counted exactly, a large one approximately")
     func populationWording() {
         let snapshot = healthySnapshot()
         let spoken = snapshot.spokenPopulation
 
-        if snapshot.population.total < 100 {
-            #expect(spoken == "\(snapshot.population.total) bees")
+        let count = ColonyScale.bees(snapshot.population.total)
+        if count < 1000 {
+            #expect(spoken == "\(count) bees")
         } else {
             #expect(spoken.hasPrefix("about "))
         }

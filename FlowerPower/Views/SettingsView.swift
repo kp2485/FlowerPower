@@ -161,7 +161,7 @@ struct SettingsView: View {
         Section {
             LabeledContent("Site", value: store.snapshot.nest.siteType.displayName)
             LabeledContent("Comb") {
-                Text("\(store.snapshot.nest.builtCells) of \(store.snapshot.nest.capacity) cells")
+                Text("\(store.snapshot.nest.builtCells.asBees) of \(store.snapshot.nest.capacity.scaled("cells"))")
                     .monospacedDigit()
             }
             Button("Move the Hive") { isRelocating = true }

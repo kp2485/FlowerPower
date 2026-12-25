@@ -80,6 +80,9 @@ struct NestView: View {
                     VStack(spacing: 16) {
                         CombLegend(layout: layout, highlighted: $highlighted)
                             .card()
+                        // What the foragers are telling each other, which is
+                        // the one thing on this comb that can be read.
+                        DanceFloorCard(snapshot: snapshot)
                         TipView(AppTips.nest)
                         JobBreakdown(population: snapshot.population)
                     }
@@ -150,9 +153,9 @@ private struct CombPanel: View {
         HStack {
             SectionTitle("Comb", systemImage: "hexagon.fill")
             Spacer()
-            Text(layout.isTruncated
-                 ? "\(layout.cellsDrawn) of \(layout.builtCells) cells"
-                 : "\(layout.builtCells) cells")
+            // The nest's own count, as everywhere else: what is drawn is
+            // one cell to every sixty, and the legend under it says so.
+            Text(layout.builtCells.scaled("cells"))
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
@@ -388,10 +391,10 @@ private struct CombPanel: View {
     }
 
     private var accessibilityDescription: String {
-        let opening = "\(layout.builtCells) cells. "
-            + "\(snapshot.population.brood) brood in the centre, "
+        let opening = "\(layout.builtCells.scaled("cells")). "
+            + "\(snapshot.population.brood.asBees) brood in the centre, "
             + "stores around the edge, "
-            + "\(snapshot.nest.freeCells) cells empty."
+            + "\(snapshot.nest.freeCells.scaled("cells")) empty."
 
         guard layout.regions.indices.contains(band) else { return opening }
         let region = layout.regions[band]
@@ -553,16 +556,32 @@ private struct CombLegend: View {
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 6)], spacing: 6) {
-            ForEach(layout.familiesPresent) { family in
-                row(family)
+        VStack(alignment: .leading, spacing: 6) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 6)], spacing: 6) {
+                ForEach(layout.familiesPresent) { family in
+                    row(family)
+                }
             }
+
+            // The counts beside each kind are the nest's, and the drawing is
+            // the model's: one cell on screen to every sixty (`ColonyScale`).
+            Text("Each cell drawn stands for \(ColonyScale.beesPerBee) in the nest. Queen cells are one for one.")
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+                .padding(.horizontal, 7)
         }
     }
 
     private func row(_ family: CombCellFamily) -> some View {
         let count = layout.count(of: family)
         let isPicked = highlighted == family
+        // Queen cells are counted one for one. Everything else on the comb
+        // is one cell drawn to sixty in the nest; a colony raising three
+        // queens is raising three.
+        let shown = family == .queenCells ? count.grouped : count.asBees
+        let spoken = family == .queenCells
+            ? "\(count) \(count == 1 ? "cell" : "cells")"
+            : count.scaled("cells")
 
         return Button {
             highlighted = isPicked ? nil : family
@@ -579,13 +598,17 @@ private struct CombLegend: View {
                                 .foregroundStyle(.black)
                         }
                     }
-                Text(family.displayName)
+                // "Capped" in the legend, where a third of a card is all
+                // there is beside a figure in the thousands. It is the
+                // beekeeper's word for sealed brood; VoiceOver and the cell
+                // sheet keep the full name.
+                Text(family == .sealedBrood ? "Capped" : family.displayName)
                     .font(.caption2)
                     .foregroundStyle(isPicked ? .primary : .secondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                 Spacer(minLength: 2)
-                Text("\(count)")
+                Text(shown)
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(.tertiary)
                     .lineLimit(1)
@@ -600,7 +623,7 @@ private struct CombLegend: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(family.displayName), \(count) cells")
+        .accessibilityLabel("\(family.displayName), \(spoken)")
         .accessibilityHint(isPicked
                            ? "Showing only these. Double tap to show the whole comb."
                            : "Double tap to pick these out on the comb.")
@@ -641,7 +664,7 @@ private struct JobBreakdown: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityElement(children: .combine)
-                    .accessibilityLabel("\(job.displayName): \(count.counted("bee"))")
+                    .accessibilityLabel("\(job.displayName): \(count.scaled("bees"))")
                     .accessibilityHint("Double tap to read what this work is.")
                 }
             }
@@ -673,7 +696,7 @@ private struct JobRowLabel: View {
                 .font(.subheadline)
                 .minimumScaleFactor(0.7)
             Spacer()
-            Text("\(count)")
+            Text(count.asBees)
                 .font(.subheadline.monospacedDigit().weight(.medium))
                 .lineLimit(1)
             Image(systemName: "chevron.right")
@@ -720,7 +743,7 @@ private struct JobDetail: View {
                         Image(systemName: Theme.symbol(for: job))
                             .foregroundStyle(Theme.worker)
                             .accessibilityHidden(true)
-                        Text(count.counted("bee"))
+                        Text(count.scaled("bees"))
                             .font(.title3.weight(.semibold))
                             .monospacedDigit()
                     }

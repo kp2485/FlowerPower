@@ -86,7 +86,8 @@ private struct StoresDetailView: View {
                 + "The number that decides whether the colony sees spring is the "
                 + "gap between what is in there and what the winter will cost — "
                 + "and the cost moves, because it is set by the size of the "
-                + "cluster that has to be kept alive. A small colony needs less."
+                + "cluster that has to be kept alive. A small colony needs less. "
+                + ColonyScale.explanation
             )
 
             StoresTrace(samples: store.history.recent(60))
@@ -109,7 +110,8 @@ private struct PopulationDetailView: View {
                 + "months, so the same count means two quite different things in "
                 + "July and in October. What is worth watching is the brood: a "
                 + "colony with eggs and larvae in it is a colony that will still "
-                + "be here in a month, whatever the adults are doing today."
+                + "be here in a month, whatever the adults are doing today. "
+                + ColonyScale.beesExplanation
             )
 
             PopulationTrace(samples: store.history.recent(60))
@@ -274,9 +276,11 @@ private struct ForageDetailView: View {
             ), onPhotograph: onPhotograph)
 
             Explainer(
-                "A photograph is a stand of flowers, and a stand does not last. A "
-                + "patch is at its best for about two months and gone a few months "
-                + "after that, so the garden has to be added to rather than "
+                "A photograph is a stand of flowers, and a stand does not last. "
+                + GardenClock.rule(
+                    config: .standard, realSecondsPerTick: SimClock.defaultRealSecondsPerTick
+                )
+                + " So the garden has to be added to rather than "
                 + "collected. What grows wild in the country around the nest the "
                 + "bees find on their own, and it is theirs whether you go out or "
                 + "not."
@@ -381,7 +385,7 @@ private struct PatchLine: View {
         var parts: [String] = [near == far ? "\(near) m" : "\(near)–\(far) m"]
         let foragers = line.patches.reduce(0) { $0 + $1.foragersWorkingIt }
         if foragers > 0 {
-            parts.append("\(foragers) working \(line.patches.count > 1 ? "them" : "it")")
+            parts.append("\(foragers.asBees) working \(line.patches.count > 1 ? "them" : "it")")
         } else {
             parts.append("nobody on \(line.patches.count > 1 ? "them" : "it")")
         }
@@ -484,40 +488,42 @@ struct StoresTrace: View {
         let lowest = samples.map(\.edibleEnergy).min() ?? last.edibleEnergy
         let short = last.edibleEnergy < last.winterRequirement
         return "\(samples.count.counted("day")). "
-            + "Stores from \(Int(first.edibleEnergy.rounded())) to "
-            + "\(Int(last.edibleEnergy.rounded())) units, lowest \(Int(lowest.rounded())). "
-            + "The winter needs \(Int(last.winterRequirement.rounded())), "
+            + "Stores from \(first.edibleEnergy.asWeight) to "
+            + "\(last.edibleEnergy.asWeight), lowest \(lowest.asWeight). "
+            + "The winter needs \(last.winterRequirement.asWeight), "
             + "so they are \(short ? "short of it" : "ahead of it")."
     }
 
     var body: some View {
         TraceCard(
-            title: "The last two months",
+            title: "The last two months in the hive",
             symbolName: "drop.fill",
             caption: samples.last.map {
-                "\(Int($0.edibleEnergy.rounded())) of \(Int($0.winterRequirement.rounded())) units needed"
+                "\($0.edibleEnergy.asWeight) of the \($0.winterRequirement.asWeight) needed"
             },
             summary: summary,
             samples: samples
         ) {
             Chart {
                 ForEach(samples) { sample in
+                    // In kilograms, as every figure for stores is said
+                    // (`ColonyScale`).
                     AreaMark(
                         x: .value("Day", Double(sample.day)),
-                        y: .value("Units", sample.edibleEnergy)
+                        y: .value("Kilograms", ColonyScale.kilograms(sample.edibleEnergy))
                     )
                     .foregroundStyle(Theme.honey.opacity(0.35))
 
                     LineMark(
                         x: .value("Day", Double(sample.day)),
-                        y: .value("Units", sample.edibleEnergy),
+                        y: .value("Kilograms", ColonyScale.kilograms(sample.edibleEnergy)),
                         series: .value("Series", "Stores")
                     )
                     .foregroundStyle(by: .value("Series", "Stores"))
 
                     LineMark(
                         x: .value("Day", Double(sample.day)),
-                        y: .value("Units", sample.winterRequirement),
+                        y: .value("Kilograms", ColonyScale.kilograms(sample.winterRequirement)),
                         series: .value("Series", "Winter needs")
                     )
                     .foregroundStyle(by: .value("Series", "Winter needs"))
@@ -545,8 +551,15 @@ struct PopulationTrace: View {
     /// bands are drawn to — a band has to be given a height, and giving it one
     /// the scale does not share would clip it.
     private var ceiling: Double {
-        let tallest = samples.map { Double(max($0.adults, $0.brood)) }.max() ?? 1
-        return max(10, (tallest * 1.1).rounded(.up))
+        let tallest = samples.map { Self.bees(max($0.adults, $0.brood)) }.max() ?? 1
+        return max(600, (tallest * 1.1).rounded(.up))
+    }
+
+    /// A count as the bees it stands for, sixty to each one the engine
+    /// follows (`ColonyScale`). Not rounded to the hundred, as the figures in
+    /// words are: a line drawn through rounded points has steps in it.
+    private static func bees(_ simulated: Int) -> Double {
+        Double(simulated * ColonyScale.beesPerBee)
     }
 
     private var summary: String {
@@ -555,16 +568,16 @@ struct PopulationTrace: View {
         }
         let peak = samples.map(\.adults).max() ?? last.adults
         return "\(samples.count.counted("day")). "
-            + "Adults from \(first.adults) to \(last.adults), at most \(peak). "
-            + "Brood from \(first.brood) to \(last.brood). "
-            + "\(last.winterBees.counted("winter bee")) now."
+            + "Adults from \(first.adults.asBees) to \(last.adults.asBees), at most \(peak.asBees). "
+            + "Brood from \(first.brood.asBees) to \(last.brood.asBees). "
+            + "\(last.winterBees.scaled("winter bees")) now."
     }
 
     var body: some View {
         TraceCard(
-            title: "The last two months",
+            title: "The last two months in the hive",
             symbolName: "person.3.fill",
-            caption: samples.last.map { "\($0.adults) adults, \($0.brood) brood" },
+            caption: samples.last.map { "\($0.adults.asBees) adults, \($0.brood.asBees) brood" },
             summary: summary,
             samples: samples
         ) {
@@ -584,7 +597,7 @@ struct PopulationTrace: View {
                 ForEach(samples) { sample in
                     LineMark(
                         x: .value("Day", Double(sample.day)),
-                        y: .value("Bees", Double(sample.adults)),
+                        y: .value("Bees", Self.bees(sample.adults)),
                         series: .value("Series", "Adults")
                     )
                     .foregroundStyle(by: .value("Series", "Adults"))
@@ -592,7 +605,7 @@ struct PopulationTrace: View {
 
                     LineMark(
                         x: .value("Day", Double(sample.day)),
-                        y: .value("Bees", Double(sample.brood)),
+                        y: .value("Bees", Self.bees(sample.brood)),
                         series: .value("Series", "Brood")
                     )
                     .foregroundStyle(by: .value("Series", "Brood"))
@@ -600,7 +613,7 @@ struct PopulationTrace: View {
 
                     LineMark(
                         x: .value("Day", Double(sample.day)),
-                        y: .value("Bees", Double(sample.winterBees)),
+                        y: .value("Bees", Self.bees(sample.winterBees)),
                         series: .value("Series", "Winter bees")
                     )
                     .foregroundStyle(by: .value("Series", "Winter bees"))
@@ -693,8 +706,8 @@ private struct IntakeTrace: View {
         let total = samples.reduce(0) { $0 + $1.nectarIntake }
         let best = samples.map(\.nectarIntake).max() ?? 0
         let empty = samples.filter { $0.nectarIntake < 0.5 }.count
-        return "\(Int(total.rounded()).counted("unit")) over \(samples.count.counted("day")). "
-            + "The best day brought in \(Int(best.rounded())), "
+        return "\(total.asWeight) over \(samples.count.counted("day")). "
+            + "The best day brought in \(best.asWeight), "
             + "and \(empty.counted("day")) brought in nothing."
     }
 
@@ -702,14 +715,14 @@ private struct IntakeTrace: View {
         TraceCard(
             title: "Nectar brought in",
             symbolName: "arrow.down.to.line",
-            caption: samples.last.map { "\(Int($0.nectarIntake.rounded())) units on the last full day" },
+            caption: samples.last.map { "\($0.nectarIntake.asWeight) on the last full day" },
             summary: summary,
             samples: samples
         ) {
             Chart(samples) { sample in
                 BarMark(
                     x: .value("Day", Double(sample.day)),
-                    y: .value("Units", sample.nectarIntake)
+                    y: .value("Kilograms", ColonyScale.kilograms(sample.nectarIntake))
                 )
                 .foregroundStyle(Theme.nectar)
             }

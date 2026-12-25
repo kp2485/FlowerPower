@@ -96,11 +96,11 @@ struct ContentView: View {
         }
         .overlay {
             if store.isCatchingUp {
-                ProgressView("Catching up with the colony…")
-                    .padding()
-                    .background(.regularMaterial, in: .rect(cornerRadius: 14))
+                CatchUpCard(progress: store.catchUpProgress)
+                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
             }
         }
+        .animation(.smooth(duration: 0.25), value: store.isCatchingUp)
         // `.task` takes a @Sendable closure, which does not inherit the view's
         // main-actor isolation — so the hop has to be explicit to reach the
         // @MainActor store.
@@ -284,7 +284,10 @@ struct ContentView: View {
             if let report = store.pendingReport {
                 // On disappearing as well as on Done, so dragging the sheet
                 // away also clears the report instead of leaving it to return.
-                CatchUpReportView(report: report) { store.dismissReport() }
+                CatchUpReportView(report: report, onSeeDecisions: {
+                    selection = .colony
+                    store.dismissReport()
+                }) { store.dismissReport() }
                     .onDisappear { store.dismissReport() }
             }
         case .flower(let share):
@@ -506,3 +509,122 @@ extension EnvironmentValues {
     ContentView()
         .environment(GameStore.preview())
 }
+
+// MARK: - Catching up
+
+/// The wait while the colony lives through the time the player was away.
+///
+/// It used to be a spinner and four words on a sheet of material, which on
+/// this system's glass is nearly clear: the words were drawn across the
+/// dashboard's own numbers and neither could be read. And nothing moved. A
+/// year away is long enough to watch, so this says where in that year the
+/// colony has got to — the season turning, the days counted off, and a row
+/// of comb that fills with honey as it goes.
+private struct CatchUpCard: View {
+
+    let progress: CatchUpProgress?
+
+    var body: some View {
+        ZStack {
+            // What is behind is last time's numbers. Put them out of focus
+            // rather than leave them looking like now.
+            Color(.systemGroupedBackground)
+                .opacity(0.72)
+                .ignoresSafeArea()
+
+            VStack(spacing: 14) {
+                Image(systemName: progress.map { Theme.symbol(for: $0.season) } ?? "hourglass")
+                    .font(.largeTitle)
+                    .foregroundStyle(Theme.honey)
+                    .contentTransition(.symbolEffect(.replace))
+                    .frame(height: 40)
+                    .accessibilityHidden(true)
+
+                VStack(spacing: 4) {
+                    Text("The bees did not wait")
+                        .font(.headline)
+                    Text(place)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .contentTransition(.numericText())
+                }
+
+                CombProgress(fraction: progress?.fraction ?? 0)
+                    .frame(height: 22)
+                    .padding(.horizontal, 6)
+
+                Text(count)
+                    .font(.footnote.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .contentTransition(.numericText())
+            }
+            .multilineTextAlignment(.center)
+            .padding(22)
+            .frame(maxWidth: 300)
+            .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 22))
+            .shadow(color: .black.opacity(0.18), radius: 24, y: 8)
+            .animation(.smooth(duration: 0.3), value: progress)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Catching up with the colony")
+            .accessibilityValue(spoken)
+            .accessibilityAddTraits(.updatesFrequently)
+        }
+    }
+
+    private var place: String {
+        guard let progress else { return "Catching up with the colony…" }
+        return "\(progress.season.displayName), year \(progress.year)"
+    }
+
+    private var count: String {
+        guard let progress else { return " " }
+        return "Day \(progress.daysDone) of \(progress.daysTotal) you were away for"
+    }
+
+    private var spoken: String {
+        guard let progress else { return "Starting" }
+        return "\(Int((progress.fraction * 100).rounded())) percent. "
+            + "\(progress.season.displayName), year \(progress.year)."
+    }
+}
+
+/// A row of comb that fills with honey from the left.
+private struct CombProgress: View {
+
+    let fraction: Double
+    private let cells = 9
+
+    var body: some View {
+        Canvas { context, size in
+            // Pointed-top hexagons, edge to edge across the width.
+            let width = size.width / Double(cells)
+            let radius = min(width / 1.732, size.height / 2)
+            let filled = fraction * Double(cells)
+
+            for index in 0..<cells {
+                let centre = CGPoint(x: width * (Double(index) + 0.5), y: size.height / 2)
+                var path = Path()
+                for corner in 0..<6 {
+                    let angle = Double.pi / 180 * (60 * Double(corner) - 90)
+                    let point = CGPoint(
+                        x: centre.x + radius * 0.92 * cos(angle),
+                        y: centre.y + radius * 0.92 * sin(angle)
+                    )
+                    if corner == 0 { path.move(to: point) } else { path.addLine(to: point) }
+                }
+                path.closeSubpath()
+
+                // The cell being filled is drawn part-full, so the row moves
+                // every day and not once every forty.
+                let share = min(1, max(0, filled - Double(index)))
+                context.fill(path, with: .color(Theme.wax.opacity(0.55)))
+                if share > 0 {
+                    context.fill(path, with: .color(Theme.honeyFill.opacity(0.25 + 0.75 * share)))
+                }
+                context.stroke(path, with: .color(Theme.comb), lineWidth: 1)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+

@@ -36,6 +36,10 @@ public final class GameStore {
     /// moment every twenty seconds under the live ticker.
     public private(set) var isCatchingUp = false
 
+    /// How far a long catch-up has got, while one is running. Nil otherwise,
+    /// and nil for the first moment of one, before a hive day has turned.
+    public private(set) var catchUpProgress: CatchUpProgress?
+
     /// Counts the times this store's colony became a different colony: a new
     /// one, a swarm followed, a backup restored. For whatever the interface
     /// holds about the colony it was showing.
@@ -272,9 +276,22 @@ public final class GameStore {
         let now = clock()
         isBusy = true
         isCatchingUp = simulation.clock.pendingTicks(at: now) >= SimClock.ticksPerDay * 7
-        let (advanced, report, fresh) = await Self.advanced(simulation, to: now)
+        // Only a wait long enough to be watched is narrated. Each hive day
+        // hops here to say so; a late one is dropped rather than drawn, so
+        // the count never runs backwards.
+        let watched = isCatchingUp
+        let (advanced, report, fresh) = await Self.advanced(simulation, to: now) { [weak self] step in
+            guard watched else { return }
+            Task { @MainActor in
+                guard let self, self.isCatchingUp,
+                      step.daysDone > (self.catchUpProgress?.daysDone ?? -1)
+                else { return }
+                self.catchUpProgress = step
+            }
+        }
         isBusy = false
         isCatchingUp = false
+        catchUpProgress = nil
 
         // A button pressed, or a save taken in, while this was away: the
         // result is for a colony that no longer exists. Do it again here,
@@ -289,10 +306,11 @@ public final class GameStore {
     @concurrent
     nonisolated private static func advanced(
         _ simulation: Simulation,
-        to date: Date
+        to date: Date,
+        progress: (@Sendable (CatchUpProgress) -> Void)? = nil
     ) async -> (Simulation, CatchUpReport, ColonySnapshot?) {
         var advanced = simulation
-        let report = advanced.advance(to: date)
+        let report = advanced.advance(to: date, progress: progress)
         let moved = advanced.clock != simulation.clock
         return (advanced, report, moved ? advanced.snapshot() : nil)
     }

@@ -33,8 +33,8 @@ struct ShareSwarmView: View {
                 if let swarm = store.snapshot.departedSwarm {
                     Section {
                         LabeledContent("Queen", value: swarm.queenTitle)
-                        LabeledContent("Bees", value: "\(swarm.beeCount)")
-                        LabeledContent("Honey carried", value: Int(swarm.honeyCarried.rounded()).counted("unit"))
+                        LabeledContent("Bees", value: swarm.beeCount.asBees)
+                        LabeledContent("Honey carried", value: swarm.honeyCarried.asWeight)
                     } footer: {
                         Text("Your friend will found a colony from this swarm at a site they choose. Your colony keeps its virgin queen either way.")
                     }
@@ -162,8 +162,8 @@ struct ReceiveSwarmView: View {
 
                     VStack(alignment: .leading, spacing: 8) {
                         LabeledContent("Queen", value: share.queenTitle)
-                        LabeledContent("Bees", value: "\(share.workerCount)")
-                        LabeledContent("Honey in their crops", value: Int(share.honeyCarried.rounded()).counted("unit"))
+                        LabeledContent("Bees", value: share.workerCount.asBees)
+                        LabeledContent("Honey in their crops", value: share.honeyCarried.asWeight)
                         LabeledContent("Mated with", value: share.genetics.patrilines.counted("drone"))
                     }
                     .font(.subheadline)

@@ -180,7 +180,7 @@ private struct JobRow: View {
                             .accessibilityHidden(true)
                     }
 
-                    Text("\(count)")
+                    Text(count.asBees)
                         .font(.subheadline.weight(.medium).monospacedDigit())
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -203,7 +203,7 @@ private struct JobRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(job.displayName), \(count.counted("bee"))")
+        .accessibilityLabel("\(job.displayName), \(count.scaled("bees"))")
         .accessibilityHint(isEmphasised ? "Tap to release" : "Tap to prioritise this job")
         .accessibilityAddTraits(isEmphasised ? [.isSelected] : [])
     }

@@ -264,14 +264,35 @@ public struct Simulation: Codable, Equatable, Sendable {
     /// foreground, and from a watch background refresh.
     @discardableResult
     public mutating func advance(to date: Date) -> CatchUpReport {
+        advance(to: date, progress: nil)
+    }
+
+    /// The same, saying how far it has got at the turn of each hive day.
+    ///
+    /// For whoever is drawing the wait. A year away is 8,760 ticks and takes
+    /// long enough on a phone that somebody is looking at the screen for it,
+    /// and "catching up…" with nothing moving reads as a hang. `progress`
+    /// is told, never asked: it cannot change what is simulated, and a run
+    /// with it is the run without it.
+    @discardableResult
+    public mutating func advance(
+        to date: Date,
+        progress: (@Sendable (CatchUpProgress) -> Void)?
+    ) -> CatchUpReport {
         var report = CatchUpReport()
         clock.rebase(ifAheadOf: date)
         let ticks = clock.pendingTicks(at: date)
         let startDay = clock.day
+        let days = ticks / SimClock.ticksPerDay
 
         for _ in 0..<ticks {
             for event in step() {
                 report.record(event, day: clock.day)
+            }
+            if let progress, clock.hourOfDay == 0 {
+                progress(CatchUpProgress(
+                    daysDone: clock.day - startDay, daysTotal: max(days, 1), day: clock.day
+                ))
             }
         }
 

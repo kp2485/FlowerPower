@@ -375,6 +375,22 @@ public struct PatchSummary: Identifiable, Codable, Equatable, Sendable {
     /// not need it.
     public let cell: HexCoordinate?
 
+    /// When the stand stops being at its best, on the player's own clock.
+    ///
+    /// A real instant and not a count of hive days, because the player does
+    /// not live in hive days: sixty of them is five of theirs, and fewer if
+    /// some are winter's. Nil once it has started to fade, and for a patch
+    /// saved before fading existed, which never does.
+    public let bestUntil: Date?
+
+    /// When there will be nothing left of it. Nil once it has gone, and for
+    /// a patch that never fades.
+    public let goneBy: Date?
+
+    /// How much of its whole life is left, from 1 on the day it was
+    /// photographed to 0 on the day it goes. Nil for a patch that never fades.
+    public let lifeLeft: Double?
+
     public init(
         id: EntityID, photoLocalIdentifier: String, speciesName: String,
         isIdentified: Bool, rarity: FlowerRarity,
@@ -382,7 +398,8 @@ public struct PatchSummary: Identifiable, Codable, Equatable, Sendable {
         remainingFraction: Double, foragersWorkingIt: Int, discoveredAt: Date,
         vigour: Double, origin: PatchOrigin, sharedBy: String?,
         taxon: Taxon?, nectarIsOutOfReach: Bool,
-        cell: HexCoordinate? = nil
+        cell: HexCoordinate? = nil,
+        bestUntil: Date? = nil, goneBy: Date? = nil, lifeLeft: Double? = nil
     ) {
         self.id = id
         self.photoLocalIdentifier = photoLocalIdentifier
@@ -401,6 +418,9 @@ public struct PatchSummary: Identifiable, Codable, Equatable, Sendable {
         self.taxon = taxon
         self.nectarIsOutOfReach = nectarIsOutOfReach
         self.cell = cell
+        self.bestUntil = bestUntil
+        self.goneBy = goneBy
+        self.lifeLeft = lifeLeft
     }
 
     public var isShared: Bool { origin == .shared }
@@ -1091,10 +1111,40 @@ extension Simulation {
         let day = clock.day
         let config = self.config
 
+        // When each of the coming days begins, in the player's time. Walked
+        // once for all of them, since winter's days are shorter than the
+        // rest and the clock is the only thing that knows by how much.
+        let life = max(1, config.patchFreshDays + config.patchFadeDays)
+        let fades = patches.contains { $0.registeredOnDay != nil }
+        var dayBegins: [Date] = []
+        if fades {
+            dayBegins.reserveCapacity(life + 2)
+            var tick = (day + 1) * SimClock.ticksPerDay
+            var instant = clock.date(atTick: tick)
+            for _ in 0...(life + 1) {
+                dayBegins.append(instant)
+                for index in tick..<(tick + SimClock.ticksPerDay) {
+                    instant = instant.addingTimeInterval(clock.seconds(forTick: index))
+                }
+                tick += SimClock.ticksPerDay
+            }
+        }
+        /// The start of a day some days from now; nil if it is not ahead.
+        func begins(dayAfter days: Int) -> Date? {
+            guard days >= 1, days - 1 < dayBegins.count else { return nil }
+            return dayBegins[days - 1]
+        }
+
         return patches.map { patch in
             let capacity = patch.nectarCapacity + patch.pollenCapacity
             let remaining = patch.remainingNectar + patch.remainingPollen
             let vigour = patch.vigour(onDay: day, config: config)
+            // It is at its best through the last fresh day, and gone on the
+            // first day its vigour is nothing.
+            let age = patch.registeredOnDay.map { day - $0 }
+            let bestUntil = age.flatMap { begins(dayAfter: config.patchFreshDays + 1 - $0) }
+            let goneBy = age.flatMap { begins(dayAfter: life - $0) }
+            let lifeLeft = age.map { min(1, max(0, Double(life - $0) / Double(life))) }
 
             return PatchSummary(
                 id: patch.id,
@@ -1113,7 +1163,10 @@ extension Simulation {
                 sharedBy: patch.sharedBy,
                 taxon: patch.species?.taxon,
                 nectarIsOutOfReach: patch.resolvedSpecies.nectarIsOutOfReach,
-                cell: patch.cell
+                cell: patch.cell,
+                bestUntil: bestUntil,
+                goneBy: vigour > 0 ? goneBy : nil,
+                lifeLeft: lifeLeft
             )
         }
         // Best forage first: that is the order a player wants to scan.
@@ -1375,19 +1428,15 @@ extension Simulation {
                 kind: .winterStoresLow,
                 severity: .warning,
                 title: "Winter Stores Short",
-                detail: String(
-                    format: "%.0f short of the %.0f needed to overwinter.",
-                    storesShortfall, hive.winterStoresRequired
-                ),
+                // By weight, as stores are said everywhere (`ColonyScale`).
+                detail: "\(storesShortfall.asWeight) short of the "
+                    + "\(hive.winterStoresRequired.asWeight) needed to overwinter.",
                 // Flowers first, because photographing them is the game. But a
                 // player who took a crop has something better than a late
                 // bloom, and the alert is the only place that says so.
                 suggestion: canFeed
-                    ? String(
-                        format: "You have %.0f units put by. Giving some back is worth "
-                            + "more than anything still in flower.",
-                        world.honeyTaken
-                    )
+                    ? "You have \(world.honeyTaken.asWeight) put by. Giving some back is worth "
+                        + "more than anything still in flower."
                     : "Late-blooming flowers are worth far more than their yield suggests."
             ))
         }

@@ -327,7 +327,7 @@ public enum Glossary {
         case .honeycombBuilder:
             return GlossaryTerm(
                 job.displayName,
-                "Wax secreted in flakes from glands under the abdomen, chewed soft and drawn into cells. At roughly seven units of honey for one of wax, building happens on a flow or not at all.",
+                "Wax secreted in flakes from glands under the abdomen, chewed soft and drawn into cells. At roughly seven grams of honey for one of wax, building happens on a flow or not at all.",
                 related: ["Wax", "Drawn Comb", "Nectar Flow"]
             )
         case .fanning:
@@ -772,7 +772,7 @@ public enum Glossary {
         case .wax:
             return GlossaryTerm(
                 resource.displayName,
-                "Secreted in flakes from glands under a worker's abdomen and chewed into comb. At about seven units of honey to one of wax, it is the most expensive thing a colony makes.",
+                "Secreted in flakes from glands under a worker's abdomen and chewed into comb. At about seven grams of honey to one of wax, it is the most expensive thing a colony makes.",
                 related: ["Drawn Comb", "Comb Builder", "Honey"]
             )
         }

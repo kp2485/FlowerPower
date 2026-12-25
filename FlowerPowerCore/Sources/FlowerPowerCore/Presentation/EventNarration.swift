@@ -34,12 +34,18 @@ extension SimEvent {
         switch self {
 
         // Population
+        // One bee in the engine is sixty in the nest (`ColonyScale`), so the
+        // engine's "a worker" is said as the sixty it is. A queen is one.
         case .emerged(let kind):
-            return "A \(kind.displayName.lowercased()) emerged."
+            return kind == .queen
+                ? "A queen emerged."
+                : "\(1.scaled(kind.displayName.lowercased() + "s")) emerged."
         case .died(let kind, let cause):
-            return "A \(kind.displayName.lowercased()) died of \(cause.displayName.lowercased())."
+            return kind == .queen
+                ? "The queen died of \(cause.displayName.lowercased())."
+                : "\(1.scaled(kind.displayName.lowercased() + "s")) died of \(cause.displayName.lowercased())."
         case .eggsLaid(let count, let kind):
-            return "The queen laid \(count) \(kind.displayName.lowercased()) eggs."
+            return "The queen laid \(count.asBees) \(kind.displayName.lowercased()) eggs."
 
         // Colony lifecycle
         case .queenCellStarted(let purpose):
@@ -64,7 +70,7 @@ extension SimEvent {
         case .queenFailing:
             return "The queen is failing."
         case .swarmed(let lost):
-            return "The colony swarmed. \(lost.counted("bee")) left with the old queen."
+            return "The colony swarmed. \(lost.scaled("bees")) left with the old queen."
         case .swarmSettled(let place):
             return "The swarm found a cavity at \(place). It is on the map."
         case .wildColonyLost(let place, let season):
@@ -76,7 +82,7 @@ extension SimEvent {
         case .wildColonyRecovered(let place):
             return "The colony at \(place) is flying hard again."
         case .absconded(let lost):
-            return "The colony absconded — all \(lost.counted("bee")) abandoned the nest."
+            return "The colony absconded — all \(lost.scaled("bees")) abandoned the nest."
         case .supersededQueen:
             return "The old queen was replaced."
         case .layingWorkersAppeared:
@@ -86,9 +92,9 @@ extension SimEvent {
 
         // Economy
         case .cellsBuilt(let count, let type):
-            return "\(count) \(type.displayName.lowercased())s were drawn."
+            return "\(count.asBees) \(type.displayName.lowercased())s were drawn."
         case .combLost(let count):
-            return "\(count.counted("cell")) of comb were lost."
+            return "\(count.scaled("cells")) of comb were lost."
         case .patchDepleted:
             return "A flower patch was worked out."
         case .patchOutOfBloom:
@@ -122,7 +128,7 @@ extension SimEvent {
         case .attackRepelled(let predator):
             return "The guards drove off \(predator.withArticle)."
         case .raidSucceeded(let predator, let lost):
-            return "\(predator.withArticle.capitalisingFirst) got in and took \(Int(lost.rounded()).counted("unit")) of stores."
+            return "\(predator.withArticle.capitalisingFirst) got in and took \(lost.asWeight) of stores."
 
         // Decisions, and what the colony did about them
         case .threatBegan(let predator, let resolvesOnDay):
@@ -144,14 +150,14 @@ extension SimEvent {
                 ? "The entrance was propolised down to a slot for the winter."
                 : "The entrance was left open for the winter."
         case .honeyTaken(let units):
-            return "\(Int(units.rounded())) units of honey were taken."
+            return "\(units.asWeight) of honey was taken."
         case .fed(let units):
-            return "\(Int(units.rounded())) units of honey were given back to "
+            return "\(units.asWeight) of honey was given back to "
                 + "the colony."
         case .combAdded(let cells):
-            return "The nest was opened up by \(cells) cells' worth of room."
+            return "The nest was opened up by \(cells.asBees) cells' worth of room."
         case .colonyDivided(let left):
-            return "The colony was divided on purpose. \(left.counted("bee")) went with "
+            return "The colony was divided on purpose. \(left.scaled("bees")) went with "
                 + "the old queen; the foragers stayed."
 
         // The record
@@ -166,7 +172,7 @@ extension SimEvent {
         case .starving:
             return "The colony went hungry."
         case .winterStoresLow(let have, let need):
-            return "Winter stores are short: \(Int(have.rounded())) of the \(Int(need.rounded())) needed."
+            return "Winter stores are short: \(have.asWeight) of the \(need.asWeight) needed."
         }
     }
 }

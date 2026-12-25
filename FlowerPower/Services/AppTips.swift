@@ -25,6 +25,8 @@
 import Foundation
 import SwiftUI
 import TipKit
+import FlowerPowerCore
+import FlowerPowerGame
 import os
 
 enum AppTips {
@@ -90,7 +92,9 @@ struct NestTip: Tip {
 struct GardenTip: Tip {
     var title: Text { Text("Flowers go over") }
     var message: Text? {
-        Text("A patch is at its best for about two months and gone a few months after that. The garden is a record of where you have been, so keep adding to it — and mind which families are missing this season.")
+        // In the player's days. It said "about two months" for a long time,
+        // which was true in the hive and five days out here.
+        Text("\(GardenClock.rule(config: .standard, realSecondsPerTick: SimClock.defaultRealSecondsPerTick)) Each one shows how long it has, and loses a petal as it goes. Keep adding to it.")
     }
     var image: Image? { Image(systemName: "photo.on.rectangle.angled") }
 }

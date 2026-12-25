@@ -109,9 +109,13 @@ public enum Milestone: String, Codable, CaseIterable, Sendable {
 
         case .firstComb: return "The First Comb"
         case .firstBrood: return "The First Brood"
-        case .hundredAdults: return "A Hundred Bees"
+        // The titles and details say the colony the counts stand for, sixty
+        // bees to each one the engine follows (`ColonyScale`): the engine's
+        // hundred adults are six thousand, and its five hundred thirty
+        // thousand. The thresholds themselves are the engine's, unchanged.
+        case .hundredAdults: return "Six Thousand Bees"
         case .twoHundredAdults: return "A Colony in Its Stride"
-        case .fiveHundredAdults: return "Five Hundred Bees"
+        case .fiveHundredAdults: return "Thirty Thousand Bees"
 
         case .firstQueenMated: return "Home from the Mating Flight"
         case .supersedureSurvived: return "Superseded and Still Standing"
@@ -157,19 +161,19 @@ public enum Milestone: String, Codable, CaseIterable, Sendable {
                 + "bees are working it."
 
         case .firstComb:
-            return "The bees drew their first comb — seven units of honey a "
-                + "cell, and every cell is a cradle or a larder."
+            return "The bees drew their first comb — wax at seven times its "
+                + "weight in honey, and every cell is a cradle or a larder."
         case .firstBrood:
             return "The first bee reared in this nest chewed her way out; from "
                 + "here the colony can replace what it loses."
         case .hundredAdults:
-            return "A hundred adult bees. Enough to hold a nest temperature "
+            return "Six thousand adult bees. Enough to hold a nest temperature "
                 + "and put real numbers in the field."
         case .twoHundredAdults:
-            return "Two hundred adults, which is about as strong as a colony "
+            return "Twelve thousand adults, which is about as strong as a colony "
                 + "gets in its founding year."
         case .fiveHundredAdults:
-            return "Five hundred adults — an established colony, the kind that "
+            return "Thirty thousand adults — an established colony, the kind that "
                 + "makes a surplus and thinks about swarming."
         case .firstQueenMated:
             return "A virgin queen flew, found her drones and came home. Most "

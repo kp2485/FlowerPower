@@ -99,6 +99,9 @@ struct WorldView: View {
         return terrain.discovered
     }
 
+    /// The key to the map's marks, open or not.
+    @State private var showingKey = false
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -168,10 +171,28 @@ struct WorldView: View {
                 .padding()
             }
             .background(Color(.systemGroupedBackground))
-            .navigationTitle(snapshot.terrain?.homeName ?? "World")
+            // The tab's name, as on the other three. It was the parish's,
+            // and a parish is called "the Almshouses at Chilcote": at a
+            // large title's size that is "the Almshouses at Chi…". The name
+            // heads the card under it now, where it can take two lines.
+            .navigationTitle("World")
+            .sheet(isPresented: $showingKey) {
+                MapKey(season: snapshot.season)
+                    .presentationDetents([.medium, .large])
+                    .childSheet()
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     SettingsButton()
+                }
+
+                ToolbarItem(placement: .topBarTrailing) {
+                    if snapshot.terrain != nil {
+                        // A map's key, behind a key.
+                        Button("Map Key", systemImage: "key.fill") {
+                            showingKey = true
+                        }
+                    }
                 }
 
                 ToolbarItem(placement: .topBarTrailing) {
@@ -247,8 +268,18 @@ private struct GroundHeader: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(terrain.homeBiome.displayName)
-                .font(.headline)
+            // The parish, as a map's title: the kind of ground small above
+            // it, and the name at a size that can run to a second line.
+            VStack(alignment: .leading, spacing: 2) {
+                Text(terrain.homeBiome.displayName.uppercased())
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel(terrain.homeBiome.displayName)
+                Text(terrain.homeName.capitalisingFirst)
+                    .font(.title2.weight(.bold))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+            }
 
             // Where the nest actually is, when the ground decided it.
             if let feature = terrain.nestFeature {
@@ -368,7 +399,7 @@ private struct SiteCard: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             if site.colony == nil, site.combLeft > 0 {
-                Text("\(site.combLeft.counted("cell")) of drawn comb still in it. A swarm that settles here starts with them.")
+                Text("\(site.combLeft.scaled("cells")) of drawn comb still in it. A swarm that settles here starts with them.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -388,7 +419,7 @@ private struct SiteCard: View {
                 Label(
                     swarm.daysLeft <= 0
                         ? "It has thrown a swarm, which will not hang there another day."
-                        : "It has thrown a swarm. About \(swarm.workers.counted("bee")), hanging there for \(swarm.daysLeft.counted("day")) more.",
+                        : "It has thrown a swarm. About \(swarm.workers.scaled("bees")), hanging there for \(swarm.daysLeft.counted("day")) more.",
                     systemImage: "bird"
                 )
                 .font(.subheadline)
@@ -419,7 +450,7 @@ private struct WildStandCard: View {
     var onDismiss: () -> Void
 
     private var workingLine: String {
-        "\(patch.foragersWorkingIt.counted("bee")) working it"
+        "\(patch.foragersWorkingIt.scaled("bees")) working it"
     }
 
     var body: some View {
@@ -1150,7 +1181,7 @@ private struct WorldMap: View {
                 + (hasSwarm ? " It has thrown a swarm you could go with." : "")
         }
         return site.combLeft > 0
-            ? "\(place) Empty, with \(site.combLeft.counted("cell")) of old comb."
+            ? "\(place) Empty, with \(site.combLeft.scaled("cells")) of old comb."
             : "\(place) An empty cavity."
     }
 
@@ -1746,3 +1777,164 @@ private struct MapLayout {
     WorldView(onPhotograph: { _ in }, bloomingCell: .constant(nil))
         .environment(GameStore.preview())
 }
+
+// MARK: - The key
+
+/// What each mark on the map is.
+///
+/// There are ten of them and until this existed the only way to learn one
+/// was to tap it and see what came up: a ring, a filled ring, a ring in wax,
+/// a ring with a ring round it, a dot, a triangle, an empty triangle. Each is
+/// drawn here as the map draws it — the same shapes in the same colours, by
+/// the same few lines of path — beside what it means.
+private struct MapKey: View {
+
+    let season: Season
+
+    @Environment(\.dismiss) private var dismiss
+
+    private enum Mark: CaseIterable, Identifiable {
+        case nest, plot, flower, bee, wildOut, wildResting
+        case cavity, colony, oldComb, swarm, rumour
+
+        var id: Self { self }
+
+        var name: String {
+            switch self {
+            case .nest: return "The nest"
+            case .plot: return "Room in your garden"
+            case .flower: return "A flower you photographed"
+            case .bee: return "Bees on the wing"
+            case .wildOut: return "Wild flowers, out"
+            case .wildResting: return "Wild flowers, not out"
+            case .cavity: return "An empty cavity"
+            case .colony: return "A colony living there"
+            case .oldComb: return "Old comb"
+            case .swarm: return "A swarm to go with"
+            case .rumour: return "Country not yet seen"
+            }
+        }
+
+        var note: String {
+            switch self {
+            case .nest: return "Always at the middle. The country is drawn round it."
+            case .plot: return "A cell outlined in wax is somewhere the next photograph can go."
+            case .flower: return "It pales to wax as it goes over."
+            case .bee: return "Going out to what they are working, and coming back."
+            case .wildOut: return "Found by the bees. Theirs whether you go out or not."
+            case .wildResting: return "The same stand, out of its season."
+            case .cavity: return "Somewhere a swarm could settle."
+            case .colony: return "Solid when it is thriving, pale when it has gone quiet."
+            case .oldComb: return "A colony died here and left its comb, which is a head start."
+            case .swarm: return "The colony inside the ring has thrown one, and it is hanging there."
+            case .rumour: return "The dancers have pointed at it. Scouts would make it known."
+            }
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List(Mark.allCases) { mark in
+                HStack(spacing: 14) {
+                    Canvas { context, size in
+                        Self.draw(mark, in: &context, size: size)
+                    }
+                    .frame(width: 34, height: 34)
+                    .accessibilityHidden(true)
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(mark.name)
+                            .font(.subheadline.weight(.semibold))
+                        Text(mark.note)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+            .navigationTitle("Map Key")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+    }
+
+    /// A pointed-top hexagon about a centre: the shape of every cell.
+    private static func hexagon(at centre: CGPoint, radius: CGFloat) -> Path {
+        var path = Path()
+        for corner in 0..<6 {
+            let angle = CGFloat.pi / 180 * (60 * CGFloat(corner) - 90)
+            let point = CGPoint(x: centre.x + radius * cos(angle), y: centre.y + radius * sin(angle))
+            if corner == 0 { path.move(to: point) } else { path.addLine(to: point) }
+        }
+        path.closeSubpath()
+        return path
+    }
+
+    private static func circle(at centre: CGPoint, radius: CGFloat) -> Path {
+        Path(ellipseIn: CGRect(
+            x: centre.x - radius, y: centre.y - radius, width: radius * 2, height: radius * 2
+        ))
+    }
+
+    private static func triangle(at centre: CGPoint, radius: CGFloat) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: centre.x, y: centre.y - radius))
+        path.addLine(to: CGPoint(x: centre.x + radius * 0.8, y: centre.y + radius * 0.8))
+        path.addLine(to: CGPoint(x: centre.x - radius * 0.8, y: centre.y + radius * 0.8))
+        path.closeSubpath()
+        return path
+    }
+
+    private static func draw(_ mark: Mark, in context: inout GraphicsContext, size: CGSize) {
+        let centre = CGPoint(x: size.width / 2, y: size.height / 2)
+        let unit = min(size.width, size.height) / 2
+        let cell = hexagon(at: centre, radius: unit * 0.95)
+
+        switch mark {
+        case .nest:
+            context.fill(cell, with: .color(Theme.honeyFill))
+            context.stroke(cell, with: .color(Theme.propolis), lineWidth: 2)
+        case .plot:
+            context.stroke(cell, with: .color(Theme.wax), lineWidth: 2)
+            context.stroke(cell, with: .color(Theme.comb.opacity(0.6)), lineWidth: 0.5)
+        case .flower:
+            context.stroke(cell, with: .color(Theme.wax), lineWidth: 1.5)
+            context.fill(circle(at: centre, radius: unit * 0.42), with: .color(Theme.pollen))
+        case .bee:
+            for (dx, dy) in [(-0.5, 0.3), (0.05, -0.25), (0.5, 0.2)] {
+                context.fill(
+                    circle(at: CGPoint(x: centre.x + unit * dx, y: centre.y + unit * dy), radius: unit * 0.12),
+                    with: .color(Theme.propolis.opacity(0.8))
+                )
+            }
+        case .wildOut:
+            context.fill(triangle(at: centre, radius: unit * 0.5), with: .color(Theme.wild))
+        case .wildResting:
+            context.stroke(triangle(at: centre, radius: unit * 0.5), with: .color(Theme.wild), lineWidth: 1.5)
+        case .cavity:
+            context.stroke(circle(at: centre, radius: unit * 0.55), with: .color(Theme.propolis.opacity(0.7)), lineWidth: 1.5)
+        case .colony:
+            let ring = circle(at: centre, radius: unit * 0.55)
+            context.fill(ring, with: .color(Theme.honeyFill.opacity(0.95)))
+            context.stroke(ring, with: .color(Theme.propolis), lineWidth: 2)
+        case .oldComb:
+            let ring = circle(at: centre, radius: unit * 0.55)
+            context.fill(ring, with: .color(Theme.wax.opacity(0.85)))
+            context.stroke(ring, with: .color(Theme.propolis.opacity(0.7)), lineWidth: 1.5)
+        case .swarm:
+            let ring = circle(at: centre, radius: unit * 0.5)
+            context.fill(ring, with: .color(Theme.honeyFill.opacity(0.95)))
+            context.stroke(ring, with: .color(Theme.propolis), lineWidth: 2)
+            context.stroke(circle(at: centre, radius: unit * 0.82), with: .color(Theme.queen), lineWidth: 2)
+        case .rumour:
+            context.fill(cell, with: .color(Theme.fog))
+            context.stroke(cell, with: .color(Theme.rumourLine), lineWidth: 1)
+        }
+    }
+}
+

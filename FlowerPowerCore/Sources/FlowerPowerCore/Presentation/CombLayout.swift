@@ -523,10 +523,12 @@ public struct CombLayout: Equatable, Sendable {
     /// whole rather than as a per-cell measurement the engine does not have.
     static func share(of amount: Double, across cells: Int, kind: ResourceKind) -> String {
         guard cells > 0 else { return "" }
-        let total = Int(amount.rounded())
+        // By weight, as everywhere else, and the cells as the sixty each one
+        // drawn here stands for.
+        let total = amount.asWeight
         return cells == 1
-            ? "The nest holds \(total) units of it, all in this cell."
-            : "The nest holds \(total) units across \(cells) cells; the colony "
+            ? "The nest holds \(total) of it, all in the cells this one stands for."
+            : "The nest holds \(total) across \(cells.asBees) cells; the colony "
                 + "keeps a total, not a ledger per cell."
     }
 
@@ -551,7 +553,10 @@ public struct CombLayout: Equatable, Sendable {
                 family: family,
                 firstIndex: start,
                 cellCount: count,
-                title: "\(family.displayName), \(count.counted("cell"))",
+                // Queen cells one for one: three queens raised is three.
+                title: family == .queenCells
+                    ? "\(family.displayName), \(count) \(count == 1 ? "cell" : "cells")"
+                    : "\(family.displayName), \(count.scaled("cells"))",
                 detail: regionDetail(family: family, count: count, snapshot: snapshot)
             ))
             start = end
@@ -582,12 +587,8 @@ public struct CombLayout: Equatable, Sendable {
             return "Nectar coming in, spread thin while the fanners ripen it."
         case .honey:
             return "The honey arch, banked over and around the brood. "
-                + String(
-                    format: "%.0f units of edible stores against the %.0f "
-                        + "needed to see the winter out.",
-                    snapshot.stores.edibleEnergy,
-                    snapshot.stores.winterRequirement
-                )
+                + "\(snapshot.stores.edibleEnergy.asWeight) of edible stores against the "
+                + "\(snapshot.stores.winterRequirement.asWeight) needed to see the winter out."
         case .empty:
             return "Drawn comb with nothing in it: the colony's room to grow."
         }

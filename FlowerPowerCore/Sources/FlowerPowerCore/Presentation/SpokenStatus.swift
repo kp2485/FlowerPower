@@ -61,12 +61,12 @@ extension ColonySnapshot {
 
     /// The colony's size, at the precision a spoken answer can carry.
     var spokenPopulation: String {
-        let count = population.total
-        if count == 1 { return "one bee" }
-        // Under a hundred is a colony in trouble, and the exact figure is the
-        // interesting part — the difference between sixty bees and forty is
-        // the difference between a cluster and an ending.
-        if count < 100 { return "\(count.counted("bee"))" }
+        // As the colony the model stands for, sixty to each bee followed
+        // (`ColonyScale`). Under a thousand is a colony in trouble, and there
+        // the hundreds are the interesting part — the difference between a
+        // cluster and an ending — so they are kept.
+        let count = ColonyScale.bees(population.total)
+        if count < 1000 { return "\(count) bees" }
         return "about \(Self.spokenRounding(of: count)) bees"
     }
 
@@ -97,7 +97,7 @@ extension ColonySnapshot {
         }
 
         if let departed = departedSwarm {
-            return "A swarm has left with about \(Self.spokenRounding(of: departed.beeCount)) "
+            return "A swarm has left with about \(Self.spokenRounding(of: ColonyScale.bees(departed.beeCount))) "
                 + "bees. You can follow it or stay with the colony."
         }
 

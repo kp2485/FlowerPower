@@ -440,7 +440,7 @@ public struct LiveActivityPlan: Equatable, Sendable {
                 return resolved(
                     event,
                     title: "The colony has divided",
-                    status: "\(departed.queenTitle) left with \(plural(departed.beeCount, "bee")). Follow them or stay, in FlowerPower.",
+                    status: "\(departed.queenTitle) left with \(departed.beeCount.scaled("bees")). Follow them or stay, in FlowerPower.",
                     scene: Scene(departing: departed.beeCount),
                     symbol: "arrow.triangle.branch",
                     snapshot: snapshot,
@@ -502,13 +502,13 @@ public struct LiveActivityPlan: Equatable, Sendable {
         if record.wasRepelled {
             return record.beesLost == 0
                 ? "Turned away without a bee lost"
-                : "\(plural(record.beesLost, "defender")) died driving it off"
+                : "\(record.beesLost.scaled("defenders")) died driving it off"
         }
         var losses: [String] = []
-        if record.beesLost > 0 { losses.append("\(plural(record.beesLost, "bee")) lost") }
-        let stores = Int(record.storesLost.rounded())
-        if stores > 0 { losses.append("\(plural(stores, "unit")) of honey taken") }
-        if record.combLost > 0 { losses.append("\(plural(record.combLost, "cell")) of comb spoiled") }
+        // As the colony the model stands for: `ColonyScale`.
+        if record.beesLost > 0 { losses.append("\(record.beesLost.scaled("bees")) lost") }
+        if record.storesLost.rounded() > 0 { losses.append("\(record.storesLost.asWeight) of honey taken") }
+        if record.combLost > 0 { losses.append("\(record.combLost.scaled("cells")) of comb spoiled") }
 
         switch losses.count {
         case 0: return "It took nothing"
@@ -552,9 +552,6 @@ public struct LiveActivityPlan: Equatable, Sendable {
         )
     }
 
-    private static func plural(_ count: Int, _ noun: String) -> String {
-        count == 1 ? "1 \(noun)" : "\(count) \(noun)s"
-    }
 
     private static func capitalised(_ text: String) -> String {
         text.prefix(1).uppercased() + text.dropFirst()

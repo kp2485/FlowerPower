@@ -104,7 +104,10 @@ targets:
       path: FlowerPower/Info.plist
       properties:
         CFBundleDisplayName: FlowerPower
-        UILaunchScreen: {}
+        # The page's own background, light and dark, so the app does not
+        # open on a white flash before its first frame.
+        UILaunchScreen:
+          UIColorName: LaunchBackground
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         UIApplicationSupportsIndirectInputEvents: true

@@ -232,7 +232,7 @@ private struct SiteOptionRow: View {
                     Text(option.title)
                         .font(.headline)
                     Spacer()
-                    Text("\(option.siteType.maximumCells) cells")
+                    Text(option.siteType.maximumCells.scaled("cells"))
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
                 }
@@ -281,7 +281,7 @@ private struct SiteOptionRow: View {
     private var notes: [String] {
         var notes: [String] = []
         if option.combLeft > 0 {
-            notes.append("\(option.combLeft.counted("cell")) of old comb, ready to use.")
+            notes.append("\(option.combLeft.scaled("cells")) of old comb, ready to use.")
         }
         if !option.isPresentNest {
             switch option.past {

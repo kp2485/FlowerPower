@@ -138,7 +138,10 @@ public struct DashboardSummary: Equatable, Sendable {
             public var title: String {
                 switch self {
                 case .stores: return "Stores"
-                case .population: return "Population"
+                // "Bees", under a heading that says "The Bees". It was
+                // "Population", and at the colony's real scale the figure
+                // beside it is "12,100": the two no longer fit half a screen.
+                case .population: return "Bees"
                 case .queen: return "Queen"
                 case .nest: return "Nest"
                 case .entrance: return "Entrance"
@@ -298,8 +301,7 @@ extension DashboardSummary {
             ),
             gauge: stores.winterReadiness,
             spoken: "\(percent) percent of what winter needs, "
-                + "\(Int(stores.edibleEnergy.rounded())) units of "
-                + "\(Int(stores.winterRequirement.rounded()))"
+                + "\(stores.edibleEnergy.asWeight) of \(stores.winterRequirement.asWeight)"
         )
     }
 
@@ -338,8 +340,8 @@ extension DashboardSummary {
 
         return Tile(
             kind: .population,
-            headline: "\(population.total)",
-            caption: "\(population.adults) adults, \(population.brood) brood",
+            headline: population.total.asBees,
+            caption: "\(population.adults.asBees) adults, \(population.brood.asBees) brood",
             severity: populationSeverity(
                 vitality: population.averageVitality,
                 trend: trend,
@@ -347,8 +349,8 @@ extension DashboardSummary {
             ),
             gauge: population.averageVitality,
             trend: trend,
-            spoken: "\(population.total) bees and brood, \(trend.displayName). "
-                + "\(population.adults) adults, \(population.brood) brood"
+            spoken: "\(population.total.asBees) bees and brood, \(trend.displayName). "
+                + "\(population.adults.asBees) adults, \(population.brood.asBees) brood"
         )
     }
 
@@ -458,7 +460,7 @@ extension DashboardSummary {
             gauge: nest.combOccupancy,
             spoken: "\(degrees) degrees in the brood nest, "
                 + "\(occupancy) percent of the comb in use, "
-                + "\(nest.freeCells) cells free"
+                + "\(nest.freeCells.asBees) cells free"
         )
     }
 
@@ -546,7 +548,10 @@ extension DashboardSummary {
             return Tile(
                 kind: .health,
                 headline: trace ? "<1%" : "\(percent)%",
-                caption: dominant.displayName,
+                // A percentage of nothing in particular, until it says what
+                // it measures: how heavy the load is, in the engine's own
+                // bands.
+                caption: "\(dominant.displayName), \(loadWord(dominantLevel: level))",
                 severity: healthSeverity(dominantLevel: level),
                 gauge: min(1, max(0, health.totalPressure)),
                 spoken: trace
@@ -565,6 +570,16 @@ extension DashboardSummary {
         )
     }
 
+    /// What a load of that size is called, in the tile's caption. The bands
+    /// are `healthSeverity`'s, so the word and the colour cannot disagree.
+    public static func loadWord(dominantLevel: Double) -> String {
+        switch healthSeverity(dominantLevel: dominantLevel) {
+        case .alarm: return "overrun"
+        case .caution: return "a heavy load"
+        default: return dominantLevel < 0.005 ? "a trace" : "a light load"
+        }
+    }
+
     /// The same quarter and half the engine uses for the disease alert, so the
     /// tile and the alert never disagree about how bad a mite load is.
     public static func healthSeverity(dominantLevel: Double) -> Severity {
@@ -576,37 +591,41 @@ extension DashboardSummary {
     // MARK: Honey
 
     static func honeyTile(_ snapshot: ColonySnapshot) -> Tile {
-        let spare = Int(snapshot.harvestableHoney.rounded())
-        let banked = Int(snapshot.honeyTaken.rounded())
+        // A unit either way is 40 g, so "any" is still a whole unit: less is
+        // the dregs of a rounding and not a surplus.
+        let spare = snapshot.harvestableHoney.rounded()
+        let banked = snapshot.honeyTaken.rounded()
 
         return Tile(
             kind: .honey,
-            headline: "\(spare)",
-            caption: banked >= 1 ? "to spare, \(banked) banked" : "units to spare",
+            headline: spare.asWeight,
+            caption: banked >= 1
+                ? "to spare, \(banked.asWeight) banked"
+                : spare >= 1 ? "more than winter needs" : "none to spare yet",
             // The one tile that is never a worry: there is nothing wrong with
             // having no surplus, and a colony holding one is doing well.
             severity: spare >= 1 ? .notable : .calm,
             spoken: banked >= 1
-                ? "\(spare) units to spare, \(banked) already banked"
-                : "\(spare) units to spare"
+                ? "\(spare.asWeight) to spare, \(banked.asWeight) already banked"
+                : "\(spare.asWeight) to spare"
         )
     }
 
     // MARK: Intake
 
-    /// What the foragers brought in today, in the same units as the stores.
+    /// What the foragers brought in today, by weight, as the stores are.
     /// Nothing coming in during the flying season is worth a mark: it is a
     /// dearth, or weather, and either way the larder is paying for the day.
     static func intakeTile(_ snapshot: ColonySnapshot) -> Tile {
-        let units = Int(snapshot.dailyNectarIntake.rounded())
+        let units = snapshot.dailyNectarIntake.rounded()
         let flyingSeason = snapshot.season == .spring || snapshot.season == .summer
         let dry = units == 0 && flyingSeason
         return Tile(
             kind: .intake,
-            headline: "\(units)",
-            caption: dry ? "nothing coming in today" : "units of nectar today",
+            headline: units.asWeight,
+            caption: dry ? "nothing coming in today" : "of nectar today",
             severity: dry ? .notable : .calm,
-            spoken: dry ? "Nothing coming in today" : "\(units) units of nectar today"
+            spoken: dry ? "Nothing coming in today" : "\(units.asWeight) of nectar today"
         )
     }
 
@@ -850,12 +869,9 @@ extension DashboardSummary {
         let foragers = population.jobs[.foragingBee] ?? 0
         return Place(
             kind: .jobs,
-            headline: "\(foragers)",
-            caption: foragers == 1
-                ? "forager of \(population.adults) adults"
-                : "foragers of \(population.adults) adults",
-            spoken: "\(foragers) \(foragers == 1 ? "forager" : "foragers") "
-                + "of \(population.adults) adults"
+            headline: foragers.asBees,
+            caption: "foragers of \(population.adults.asBees) adults",
+            spoken: "\(foragers.asBees) foragers of \(population.adults.asBees) adults"
         )
     }
 
@@ -863,9 +879,10 @@ extension DashboardSummary {
         let nest = snapshot.nest
         return Place(
             kind: .comb,
-            headline: "\(nest.builtCells)",
-            caption: "of \(nest.capacity) cells, \(nest.freeCells) empty",
-            spoken: "\(nest.builtCells) of \(nest.capacity) cells built, \(nest.freeCells) empty"
+            headline: nest.builtCells.asBees,
+            caption: "of \(nest.capacity.asBees) cells, \(nest.freeCells.asBees) empty",
+            spoken: "\(nest.builtCells.asBees) of \(nest.capacity.asBees) cells built, "
+                + "\(nest.freeCells.asBees) empty"
         )
     }
 

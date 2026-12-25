@@ -328,7 +328,8 @@ struct LiveActivityPlanTests {
         #expect(item.phase == .resolved)
         #expect(item.event == skunkSiege)
         #expect(item.title.contains("driven off"))
-        #expect(item.status.contains("12 defenders"))
+        // Twelve of the engine's bees, sixty to each (`ColonyScale`).
+        #expect(item.status.contains("720 defenders"))
         #expect(item.scene.beesLost == 12)
         #expect(item.scene.repelled == true)
         #expect(!item.decisionOpen)
@@ -345,7 +346,7 @@ struct LiveActivityPlanTests {
 
         let item = try #require(outcome(skunkSiege, simulation))
         #expect(item.scene.repelled == false)
-        #expect(item.status == "40 bees lost, 12 units of honey taken and 1 cell of comb spoiled")
+        #expect(item.status == "2,400 bees lost, 460 g of honey taken and 60 cells of comb spoiled")
     }
 
     @Test("An old record, or somebody else's, is not this siege's ending")

@@ -153,14 +153,16 @@ struct FeedingTests {
 
         let alert = simulation.snapshot().alerts.first { $0.kind == .winterStoresLow }
         #expect(alert != nil)
-        #expect(alert?.suggestion?.contains("200") == true)
+        // The 200 units banked, by weight.
+        #expect(alert?.suggestion?.contains("8 kg") == true)
     }
 
     // MARK: - The record
 
     @Test("The event says how much went back")
     func theEventNarrates() {
-        #expect(SimEvent.fed(18).narration.contains("18"))
+        // 18 units, by weight.
+        #expect(SimEvent.fed(18).narration.contains("720 g"))
         #expect(SimEvent.fed(18).isHighlight)
         #expect(SimEvent.fed(18).narration != SimEvent.honeyTaken(18).narration)
     }
@@ -171,7 +173,8 @@ struct FeedingTests {
         simulation.feed(60)
 
         let lines = simulation.world.almanac.entries.filter { $0.kind == .harvest }
-        #expect(lines.contains { $0.text.contains("60") && $0.text.contains("given back") })
+        // 60 units, by weight.
+        #expect(lines.contains { $0.text.contains("2.4 kg") && $0.text.contains("given back") })
     }
 
     // MARK: - What it is worth

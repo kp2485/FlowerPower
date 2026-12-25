@@ -25,6 +25,8 @@
 //
 
 import SwiftUI
+import FlowerPowerCore
+import FlowerPowerGame
 
 /// The press feedback every tappable tile in the app shares.
 struct PressableTileStyle: ButtonStyle {
@@ -82,3 +84,39 @@ extension ButtonStyle where Self == PressableTileStyle {
     /// `.buttonStyle(.pressableTile)`, read the way `.plain` is.
     static var pressableTile: PressableTileStyle { PressableTileStyle() }
 }
+
+// MARK: - The camera
+
+/// The one thing in the app a player *does*, drawn as that.
+///
+/// Photographing a flower is the game: it is the player's whole part in the
+/// colony's living. It was a plain glyph in the corner, the same size and
+/// weight as the gear on the other side of the title, and nothing about it
+/// said which of the two the colony's winter depended on. So it is filled
+/// with honey now, on every tab that has it — and when the garden has
+/// nothing left that a bee can work, it breathes, which is the nearest a
+/// button comes to asking.
+struct PhotographButton: View {
+
+    /// The player's own photographs, to see whether any is still alive.
+    let patches: [PatchSummary]
+    let action: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var isAsking: Bool {
+        let garden = GardenClock.summary(of: patches)
+        return garden.isEmpty || garden.isSpent
+    }
+
+    var body: some View {
+        Button(action: action) {
+            Label("Photograph a Flower", systemImage: "camera.fill")
+                .symbolEffect(.breathe, isActive: isAsking && !reduceMotion)
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(Theme.honey)
+        .accessibilityHint(isAsking ? "Your garden has nothing in it the bees can work" : "")
+    }
+}
+

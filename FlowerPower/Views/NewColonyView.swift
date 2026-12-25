@@ -215,7 +215,7 @@ private struct SiteRow: View {
                     Text(site.displayName)
                         .font(.headline)
                     Spacer()
-                    Text("\(site.maximumCells) cells")
+                    Text(site.maximumCells.scaled("cells"))
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
                 }

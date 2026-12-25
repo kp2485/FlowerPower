@@ -98,8 +98,10 @@ struct EventNarrationTests {
         #expect(SimEvent.threatEnded(.hornet).narration.contains("hornet"))
         #expect(SimEvent.swarmPreparing(departsOnDay: 150).narration.contains("151"))
         #expect(!SimEvent.swarmAbandoned.narration.isEmpty)
-        #expect(SimEvent.honeyTaken(18).narration.contains("18"))
-        #expect(SimEvent.combAdded(cells: 175).narration.contains("175"))
+        // Said at the colony's real scale: 18 units of honey are 720 g, and
+        // 175 of the engine's cells stand for 10,500 (`ColonyScale`).
+        #expect(SimEvent.honeyTaken(18).narration.contains("720 g"))
+        #expect(SimEvent.combAdded(cells: 175).narration.contains("10,500"))
 
         // A division the player asked for must not read like a swarm they
         // failed to prevent.
