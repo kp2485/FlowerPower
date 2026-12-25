@@ -126,7 +126,7 @@ struct Options {
                 options.follow = true
                 options.world = true
             case "--site-trials": options.siteTrials = Int(value ?? "") ?? options.siteTrials
-            case "--list":
+            case "--list", "--absconding":
                 index += 1
                 continue
             case "--set":
@@ -340,6 +340,9 @@ if options.trials > 0 {
     }
     if CommandLine.arguments.contains("--list") { Trials.list(outcomes) }
     Trials.report(outcomes, days: options.days)
+    if CommandLine.arguments.contains("--absconding") {
+        Trials.absconding(outcomes, threshold: options.config.abscondAttackThreshold)
+    }
     exit(0)
 }
 
