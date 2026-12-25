@@ -524,6 +524,7 @@ struct ColonisingTests {
         let comb = simulation.hive.comb.builtCells
         let day = simulation.clock.day
         let planted = simulation.patches.filter { !$0.isWild }.compactMap(\.cell)
+        let provision = Fixture.movingProvision(simulation)
         #expect(comb > 0)
 
         let moved = simulation.abscond(to: site.chunk)
@@ -535,7 +536,9 @@ struct ColonisingTests {
         #expect(simulation.hive.adultCount == adults)
         #expect(simulation.hive.broodCount == 0)
         #expect(simulation.hive.comb.builtCells
-                == Hive.foundingComb(capacity: simulation.hive.comb.capacity).builtCells)
+                == Hive.foundingComb(
+                    capacity: simulation.hive.comb.capacity, provisionedFor: provision
+                ).builtCells)
         #expect(simulation.world.lineage.reigning?.number == queen)
         #expect(simulation.hive.location.type == site.siteType)
         #expect(terrain.homeChunk.name == site.placeName)

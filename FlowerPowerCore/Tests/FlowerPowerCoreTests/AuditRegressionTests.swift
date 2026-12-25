@@ -88,8 +88,11 @@ struct AuditRegressionTests {
     func movedColonyLives() {
         var simulation = Fixture.thrivingSimulation()
         simulation.runDays(20)
+        let provision = Fixture.movingProvision(simulation)
         simulation.relocate(to: HiveLocation(type: .livingTreeCavity))
-        let founding = Hive.foundingComb(capacity: simulation.hive.comb.capacity).builtCells
+        let founding = Hive.foundingComb(
+            capacity: simulation.hive.comb.capacity, provisionedFor: provision
+        ).builtCells
         #expect(simulation.world.hive.comb.builtCells == founding)
 
         simulation.runDays(30)

@@ -551,21 +551,122 @@ struct LivingWorldTests {
 
     // MARK: - The founding swarm
 
-    @Test("The founding swarm is the size it always was unless asked")
+    @Test("A colony is founded from an ordinary swarm, ten thousand bees")
     func foundingSize() {
-        #expect(SimulationConfig.standard.foundingWorkers == Hive.foundingWorkerCount)
+        #expect(FoundingSwarm.standard == .ordinary)
+        #expect(SimulationConfig.standard.foundingWorkers == FoundingSwarm.ordinary.workers)
         let usual = colony()
-        #expect(usual.hive.adultWorkerCount == 24)
-        #expect(usual.hive.resources[.honey] == 60)
+        #expect(usual.hive.adultWorkerCount == 164)
+        #expect(usual.hive.resources[.honey] == 410)
+        #expect(usual.hive.adultCount.asBees == "10,000")
+        #expect(FoundingSwarm.ordinary.bees == usual.hive.adultCount)
 
+        // The 24 the game began with is still what the stores are scaled from.
         var config = SimulationConfig.standard
-        config.foundingWorkers = 168
-        let prime = Simulation.newGame(
+        config.foundingWorkers = Hive.foundingWorkerCount
+        let cast = Simulation.newGame(
             at: HiveLocation(type: .livingTreeCavity), startingAt: epoch, config: config, seed: 42
         )
-        #expect(prime.hive.adultWorkerCount == 168)
-        #expect(prime.hive.resources[.honey] == 420)
-        #expect(prime.hive.comb.builtCells > usual.hive.comb.builtCells)
-        #expect(prime.hive.comb.builtCells <= HiveLocationType.livingTreeCavity.maximumCells)
+        #expect(cast.hive.adultWorkerCount == 24)
+        #expect(cast.hive.resources[.honey] == 60)
+        #expect(cast.hive.comb.builtCells == Hive.foundingComb(capacity: cast.hive.comb.capacity).builtCells)
+        #expect(usual.hive.comb.builtCells > cast.hive.comb.builtCells)
+    }
+
+    @Test("Swarms come in three real sizes, and each fits every cavity")
+    func foundingSwarmSizes() {
+        #expect(FoundingSwarm.allCases.map(\.size) == ["4,000 bees", "10,000 bees", "16,000 bees"])
+        #expect(FoundingSwarm(workers: 164) == .ordinary)
+        #expect(FoundingSwarm(workers: 24) == nil)
+
+        for swarm in FoundingSwarm.allCases {
+            var config = SimulationConfig.standard
+            config.foundingWorkers = swarm.workers
+            for site in HiveLocationType.allCases {
+                let founded = Simulation.newGame(
+                    at: HiveLocation(type: site), startingAt: epoch, config: config, seed: 42
+                )
+                #expect(founded.hive.adultWorkerCount == swarm.workers)
+                #expect(founded.hive.comb.builtCells <= site.maximumCells, "\(swarm) at \(site)")
+                #expect(founded.hive.comb.builtCells > 0)
+            }
+        }
+        // Bigger swarms carry more.
+        let honey = FoundingSwarm.allCases.map { swarm -> Double in
+            var config = SimulationConfig.standard
+            config.foundingWorkers = swarm.workers
+            return Simulation.newGame(
+                at: HiveLocation(type: .cave), startingAt: epoch, config: config, seed: 42
+            ).hive.resources[.honey]
+        }
+        #expect(honey == honey.sorted() && Set(honey).count == 3)
+    }
+
+    @Test("A followed swarm arrives to the start it always had, and a big one to more")
+    func followedSwarmProvision() throws {
+        var simulation = colony()
+        simulation.mutateWorld { world in
+            world.hive.bees.append(contentsOf: (0..<300).map { index in
+                Bee(id: EntityID(rawValue: UInt64(880_000 + index)), kind: .worker,
+                    stage: .adult, daysInStage: 5 + index % 20)
+            })
+        }
+        let adults = simulation.hive.bees.filter { $0.kind == .worker && $0.stage == .adult }
+        let queen = try #require(simulation.hive.bees.first { $0.kind == .queen })
+        func follow(_ workers: Int) -> Simulation {
+            Simulation.newGame(
+                fromSwarm: DepartedSwarm(
+                    day: simulation.clock.day, queen: queen, workers: Array(adults.prefix(workers)),
+                    genetics: simulation.hive.genetics, honeyCarried: 5, queenNumber: nil
+                ),
+                at: HiveLocation(type: .livingTreeCavity), startingAt: epoch, seed: 7
+            )
+        }
+        let per = SimulationConfig.standard.swarmProvisionWorkers
+        #expect(per == 96)
+
+        // Up to that many, exactly what every followed swarm has had since
+        // 2026-12-24, whatever size colonies are founded at.
+        let usual = follow(80)
+        #expect(usual.hive.adultWorkerCount == 80)
+        #expect(usual.hive.resources[.honey] == Hive.foundingStores[.honey]! + 5)
+        #expect(usual.hive.comb.builtCells == Hive.foundingComb(capacity: usual.hive.comb.capacity).builtCells)
+        #expect(follow(per).hive.resources[.honey] == usual.hive.resources[.honey])
+
+        // Twice that many, twice the start.
+        let big = follow(2 * per)
+        #expect(big.hive.adultWorkerCount == 2 * per)
+        #expect(big.hive.resources[.honey] == 2 * Hive.foundingStores[.honey]! + 5)
+        #expect(big.hive.comb.builtCells == 2 * usual.hive.comb.builtCells)
+
+        // And the settings themselves are untouched for whatever comes next.
+        #expect(big.config.foundingWorkers == FoundingSwarm.standard.workers)
+        #expect(big.config.foundingProvisionWorkers == SimulationConfig.standard.foundingProvisionWorkers)
+    }
+
+    @Test("A colony that moves house takes a start in proportion, and never more than it had")
+    func movingProvision() {
+        let per = SimulationConfig.standard.moveProvisionWorkers
+        #expect(per == 64)
+        func moved(workers: Int, honey: Double) -> Simulation {
+            var simulation = colony()
+            simulation.mutateWorld { world in
+                world.hive.bees.removeAll { $0.kind == .worker }
+                world.hive.bees.append(contentsOf: (0..<workers).map { index in
+                    Bee(id: EntityID(rawValue: UInt64(890_000 + index)), kind: .worker,
+                        stage: .adult, daysInStage: 5 + index % 20)
+                })
+                world.hive.resources = ResourcePool([.honey: honey, .pollen: 500])
+            }
+            simulation.relocate(to: HiveLocation(type: .livingTreeCavity))
+            return simulation
+        }
+        let founding = Hive.foundingStores[.honey]!
+        #expect(moved(workers: 40, honey: 1_000).hive.resources[.honey] == founding)
+        #expect(moved(workers: per, honey: 1_000).hive.resources[.honey] == founding)
+        #expect(moved(workers: 2 * per, honey: 1_000).hive.resources[.honey] == 2 * founding)
+        #expect(moved(workers: 2 * per, honey: 30).hive.resources[.honey] == 30)
+        #expect(moved(workers: 2 * per, honey: 1_000).hive.comb.builtCells
+            == 2 * Hive.foundingComb(capacity: 700).builtCells)
     }
 }

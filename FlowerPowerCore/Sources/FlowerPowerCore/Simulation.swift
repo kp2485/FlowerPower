@@ -82,7 +82,12 @@ public struct Simulation: Codable, Equatable, Sendable {
         let clock = ground?.clock ?? SimClock(epoch: date)
         let foundingDay = clock.day
 
-        var hive = Hive.newColony(at: location, ids: &ids, workerCount: config.foundingWorkers)
+        var hive = Hive.newColony(
+            at: location, ids: &ids, workerCount: config.foundingWorkers,
+            provisionedFor: SimulationConfig.provision(
+                forSwarmOf: config.foundingWorkers, per: config.foundingProvisionWorkers
+            )
+        )
         if let ground, ground.combLeft > 0 {
             // Somebody lived here before and left their comb. Drawn comb is
             // the dearest thing a swarm has to make, and finding it made is
@@ -776,10 +781,16 @@ public struct Simulation: Codable, Equatable, Sendable {
     /// for the same reason, written up at `newGame(fromSwarm:)`.
     public mutating func relocate(to location: HiveLocation) {
         let adults = world.hive.bees.filter(\.isAdult)
+        // In proportion to how many are going, as a followed swarm's start
+        // is and for the same reason: `SimulationConfig.moveProvisionWorkers`.
+        let provision = SimulationConfig.provision(
+            forSwarmOf: adults.count { $0.kind == .worker }, per: config.moveProvisionWorkers
+        )
+        let foundingStores = Hive.foundingStores(provisionedFor: provision)
         var arriving = ResourcePool()
         // In `ResourceKind`'s own order rather than the dictionary's.
         for kind in ResourceKind.allCases {
-            guard let founding = Hive.foundingStores[kind] else { continue }
+            guard let founding = foundingStores[kind] else { continue }
             // Wax is the comb it is about to draw, not something it had to
             // have saved.
             let had = kind == .wax ? founding : world.hive.resources[kind]
@@ -790,7 +801,9 @@ public struct Simulation: Codable, Equatable, Sendable {
         let lost = world.hive.bees.count - adults.count
         world.hive.bees = adults
         world.hive.resources = arriving
-        world.hive.comb = Hive.foundingComb(capacity: location.type.maximumCells)
+        world.hive.comb = Hive.foundingComb(
+            capacity: location.type.maximumCells, provisionedFor: provision
+        )
         world.hive.propolisEnvelope = 0
         world.hive.location = location
         world.activeThreat = nil
@@ -1334,12 +1347,24 @@ public struct Simulation: Codable, Equatable, Sendable {
         queenName: String? = nil,
         on ground: Ground? = nil
     ) -> Simulation {
+        // Provisioned for the swarm it is, not at `config.foundingWorkers`.
+        // That setting is how big a swarm from off the map is; this one
+        // brings its own bees. Up to `swarmProvisionWorkers` of them it gets
+        // the fixed start every followed and adopted swarm has had, and
+        // beyond that proportionally more, measured where that setting is
+        // declared.
+        var provisioning = config
+        provisioning.foundingWorkers = SimulationConfig.provision(
+            forSwarmOf: swarm.workers.count, per: config.swarmProvisionWorkers
+        )
+        provisioning.foundingProvisionWorkers = Hive.foundingWorkerCount
         var simulation = newGame(
-            at: location, startingAt: date, config: config,
+            at: location, startingAt: date, config: provisioning,
             seed: seed, inheriting: patches,
             inheritedOnDay: inheritedOnDay, importedShares: importedShares,
             on: ground
         )
+        simulation.config = config
         let foundingDay = simulation.clock.day
 
         // The swarm's bees take fresh identifiers from this simulation.

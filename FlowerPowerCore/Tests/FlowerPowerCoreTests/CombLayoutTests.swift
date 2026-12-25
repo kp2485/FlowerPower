@@ -45,7 +45,13 @@ struct CombLayoutTests {
 
     @Test("A nest larger than the canvas can show is truncated, and says so")
     func truncatesAVeryLargeNest() {
-        var simulation = Fixture.thrivingSimulation(drawnComb: 1_400)
+        // No cavity in the game holds more than the canvas draws (the biggest
+        // is 900 cells and so is the canvas), so this nest is made by hand.
+        // The layout must still say so if one ever does.
+        var simulation = Fixture.thrivingSimulation()
+        simulation.mutateWorld { world in
+            world.hive.comb = Comb(workerCells: 1_400, droneCells: 200, capacity: 1_600)
+        }
         simulation.runDays(5)
         // A full larder, a third of the comb, at the edge where trimming bit.
         simulation.world.hive.resources[.honey] = 1_800

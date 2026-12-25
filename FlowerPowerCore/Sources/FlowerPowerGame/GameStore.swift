@@ -679,10 +679,18 @@ public final class GameStore {
     /// really re-founded: on the comb the last colony left.
     ///
     /// - Returns: whether there was a free cavity there.
+    ///
+    /// - Parameter swarm: how big a swarm turns up. It is kept in the new
+    ///   colony's settings, so it is also what a later colony on this save
+    ///   starts from until the player picks again.
     @discardableResult
-    public func beginAgain(atSiteAt chunk: ChunkCoordinate) -> Bool {
+    public func beginAgain(
+        atSiteAt chunk: ChunkCoordinate, swarm: FoundingSwarm = .standard
+    ) -> Bool {
         takeInOutsideChanges()
-        guard let founded = simulation.settling(
+        var from = simulation
+        from.config.foundingWorkers = swarm.workers
+        guard let founded = from.settling(
             nil, at: chunk, startingAt: clock(),
             seed: UInt64.random(in: 1...UInt64.max), keepingCalendar: false
         ) else { return false }
@@ -1075,7 +1083,11 @@ public final class GameStore {
     ///   photographs are the player's own record of places they went; the
     ///   flowers are still there whether or not the bees are. Passing `false`
     ///   is a genuine restart from nothing, for a player who asks for one.
-    public func startNewGame(at site: HiveLocation, keepingFlowers: Bool = true) {
+    ///
+    /// - Parameter swarm: how big the founding swarm is (`FoundingSwarm`).
+    public func startNewGame(
+        at site: HiveLocation, keepingFlowers: Bool = true, swarm: FoundingSwarm = .standard
+    ) {
         // The last chance to keep a save that would not read, which this is
         // about to write over. The copy made at launch can itself have failed.
         if hasUnreadableSaveAtLaunch {
@@ -1085,10 +1097,12 @@ public final class GameStore {
         // A site has been chosen, so there is a colony worth keeping. Cleared
         // before the calls below, both of which are gated on it.
         needsSetup = false
+        var config = simulation.config
+        config.foundingWorkers = swarm.workers
         simulation = Simulation.newGame(
             at: site,
             startingAt: clock(),
-            config: simulation.config,
+            config: config,
             seed: UInt64.random(in: 1...UInt64.max),
             inheriting: keepingFlowers ? simulation.patches : [],
             inheritedOnDay: simulation.clock.day,

@@ -29,7 +29,7 @@ struct SecondYearTests {
     /// flow being *on* and then spent everything above a flat 25-unit reserve.
     @Test("A colony with stores but no income does not turn them into wax")
     func combIsNotDrawnFromStores() {
-        var simulation = Fixture.thrivingSimulation(config: .standard, seed: 32_676)
+        var simulation = Fixture.thrivingSimulation(config: Fixture.smallSwarm, seed: 32_676)
 
         // A full larder, a nest with room to build into, and nothing coming in.
         simulation.mutateWorld { world in
@@ -67,7 +67,7 @@ struct SecondYearTests {
         // room to spare, which is correct and makes a roomy fixture useless
         // here.
         var simulation = Fixture.thrivingSimulation(
-            patches: 20, distance: 150, config: .standard, seed: 32_676,
+            patches: 20, distance: 150, config: Fixture.smallSwarm, seed: 32_676,
             drawnComb: 70
         )
         simulation.mutateWorld { world in
@@ -98,7 +98,7 @@ struct SecondYearTests {
     /// cells were still standing and `attemptSwarm` needs a laying queen.
     @Test("A queen who mates brings down the cells left from her own swarm")
     func matingRetiresLeftoverSwarmCells() {
-        var simulation = Fixture.thrivingSimulation(config: .standard, seed: 198_975)
+        var simulation = Fixture.thrivingSimulation(config: Fixture.smallSwarm, seed: 198_975)
 
         simulation.mutateWorld { world in
             // A virgin, as she is for the month after a swarm.
@@ -134,7 +134,7 @@ struct SecondYearTests {
     /// subtracted from a colony already in serious trouble.
     @Test("A colony headed by a drone layer does not swarm")
     func droneLayersDoNotSwarm() {
-        var simulation = Fixture.thrivingSimulation(config: .standard, seed: 24_757)
+        var simulation = Fixture.thrivingSimulation(config: Fixture.smallSwarm, seed: 24_757)
 
         simulation.mutateWorld { world in
             world.hive.bees.append(contentsOf: (0..<200).map { index in

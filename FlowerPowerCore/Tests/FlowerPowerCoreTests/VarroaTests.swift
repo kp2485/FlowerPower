@@ -24,8 +24,15 @@ final class VarroaTests: XCTestCase {
         // holds for a single year. That is a real effect and it belongs to the
         // balance tables in PLAN.md, not here — this test is about how mites
         // grow on a colony of known composition, so the composition is held.
+        //
+        // And the colony the figures below were measured on, a cast of
+        // twenty-four workers, for the same reason. Founded from ten thousand
+        // bees (the default since 2026-12-25) this seed stood at 0.352 on day
+        // 300, over the 0.3 held below; of 200 such colonies none died of
+        // disease in its first year and one of 400 in two (PLAN.md).
         var config = config
         config.wildPatchDensity = 0
+        config.foundingWorkers = Hive.foundingWorkerCount
         var simulation = Fixture.thrivingSimulation(config: config, seed: seed)
         simulation.world.hive.pathogens[.varroa] = config.pathogenSeedLevel
 

@@ -25,6 +25,9 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     @State private var selection: Tab = .colony
+    /// The size of swarm to begin again with, chosen on the screen that asks
+    /// where.
+    @State private var nextSwarm = FoundingSwarm.standard
 
     /// What the root has on screen, what is waiting behind it, and the sheets
     /// below it that it has to wait for. See `RootSheet`.
@@ -70,18 +73,20 @@ struct ContentView: View {
                     // No map to begin again on: a save from before the world.
                     NewColonyView(
                         reason: .afterCollapse,
-                        epitaph: store.snapshot.epitaph
+                        epitaph: store.snapshot.epitaph,
+                        swarm: $nextSwarm
                     ) { site in
-                        store.startNewGame(at: HiveLocation(type: site))
+                        store.startNewGame(at: HiveLocation(type: site), swarm: nextSwarm)
                         selection = .colony
                     }
                 } else {
                     SiteChooserView(
                         reason: .afterCollapse,
                         options: options,
-                        epitaph: store.snapshot.epitaph
+                        epitaph: store.snapshot.epitaph,
+                        swarm: $nextSwarm
                     ) { site in
-                        store.beginAgain(atSiteAt: site.chunk)
+                        store.beginAgain(atSiteAt: site.chunk, swarm: nextSwarm)
                         selection = .colony
                     }
                 }

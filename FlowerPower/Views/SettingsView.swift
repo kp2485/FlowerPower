@@ -31,6 +31,7 @@ struct SettingsView: View {
     @State private var isConfirmingRestart = false
     @State private var isChoosingNewSite = false
     @State private var keepFlowers = true
+    @State private var nextSwarm = FoundingSwarm.standard
     @State private var isAskingForForage = false
     @State private var isRereadingIntroduction = false
     @State private var preparedBackup: URL?
@@ -106,10 +107,11 @@ struct SettingsView: View {
                 }
             }
             .sheet(isPresented: $isChoosingNewSite) {
-                NewColonyView(reason: .firstColony) { site in
+                NewColonyView(reason: .firstColony, swarm: $nextSwarm) { site in
                     store.startNewGame(
                         at: HiveLocation(type: site),
-                        keepingFlowers: keepFlowers
+                        keepingFlowers: keepFlowers,
+                        swarm: nextSwarm
                     )
                     isChoosingNewSite = false
                     dismiss()
@@ -151,7 +153,7 @@ struct SettingsView: View {
         } header: {
             Text("Difficulty")
         } footer: {
-            Text("Changes apply from now on. Of 200 simulated colonies in a tree cavity, about 98%, 92% and 69% saw their first spring on Forgiving, Natural and Harsh, and 90%, 76% and 12% their second. A smaller or more exposed site does worse.")
+            Text("Changes apply from now on. Of 200 simulated colonies founded from an ordinary swarm in a tree cavity, about 98%, 94% and 80% saw their first spring on Forgiving, Natural and Harsh, and 94%, 77% and 36% their second. A smaller or more exposed site does worse.")
         }
     }
 
@@ -488,7 +490,7 @@ enum Difficulty: String, CaseIterable, Identifiable {
         case .standard:
             return "Tuned against real colony behaviour. Most colonies see two springs; fewer than half see a third."
         case .harsh:
-            return "A third less forage, hard winters, disease and predators pressing. Nearly a third of colonies do not see their first spring, and few see a second."
+            return "A third less forage, hard winters, disease and predators pressing. One colony in five does not see its first spring, and about a third see a second."
         }
     }
 

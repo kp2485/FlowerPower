@@ -45,6 +45,9 @@ struct NewColonyView: View {
     /// Larger Cavity", which used to open on a Living Tree whatever the colony
     /// was in, smaller than a cave and all.
     var largerOnly = false
+    /// How big the swarm is, where that is the player's to say: a colony
+    /// founded from nothing. Nil when the bees are the colony's own, moving.
+    var swarm: Binding<FoundingSwarm>? = nil
     let onChoose: (HiveLocationType) -> Void
 
     @State private var selection: HiveLocationType = .livingTreeCavity
@@ -70,6 +73,10 @@ struct NewColonyView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     header
+
+                    if let swarm {
+                        FoundingSwarmPicker(selection: swarm)
+                    }
 
                     Text("Where the bees settle decides almost everything. A big cavity holds more comb, which is the real limit on how much honey a colony can put away. A well-insulated one costs less honey to keep warm through winter. A small entrance can be held by a handful of guards.")
                         .font(.subheadline)
@@ -193,6 +200,77 @@ struct NewColonyView: View {
                     .foregroundStyle(.secondary)
             }
         }
+    }
+}
+
+// MARK: - The swarm
+
+/// How big the swarm is that founds the colony: three sizes real swarms come
+/// in (`FoundingSwarm`), with the ordinary one already chosen.
+///
+/// Shared with `SiteChooserView`, which asks the same thing when a colony is
+/// begun again on the map.
+struct FoundingSwarmPicker: View {
+
+    @Binding var selection: FoundingSwarm
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("The swarm")
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+
+            ForEach(FoundingSwarm.allCases) { swarm in
+                let isSelected = swarm == selection
+                HStack(alignment: .top, spacing: 14) {
+                    Image(systemName: isSelected ? "largecircle.fill.circle" : "circle")
+                        .foregroundStyle(isSelected ? Theme.honey : .secondary)
+                        .imageScale(.large)
+                        .accessibilityHidden(true)
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        // Stacked, not side by side: at the accessibility
+                        // sizes the count beside the name is what gets cut.
+                        ViewThatFits(in: .horizontal) {
+                            HStack(alignment: .firstTextBaseline) {
+                                Text(swarm.displayName).font(.headline)
+                                Spacer()
+                                Text(swarm.size)
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                            }
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(swarm.displayName).font(.headline)
+                                Text(swarm.size)
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+
+                        Text(swarm.summary)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .card()
+                .overlay {
+                    RoundedRectangle(cornerRadius: Theme.cardCorner)
+                        .strokeBorder(isSelected ? Theme.honey : .clear, lineWidth: 2)
+                }
+                .contentShape(Rectangle())
+                .onTapGesture { selection = swarm }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+                .accessibilityAction { selection = swarm }
+            }
+
+            Text("Where they settle")
+                .font(.headline)
+                .padding(.top, 6)
+                .accessibilityAddTraits(.isHeader)
+        }
+        .sensoryFeedback(.selection, trigger: selection)
     }
 }
 
