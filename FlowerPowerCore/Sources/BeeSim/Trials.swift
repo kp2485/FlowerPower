@@ -160,6 +160,43 @@ struct TrialOutcome {
     /// interestingly can be reproduced one colony at a time with
     /// `beesim --seed <that> --every 8`.
     var seed: UInt64 = 0
+
+    /// Attacks that got through and cost bees or comb, over the colony's
+    /// whole life: the ones `SwarmSystem` counts toward walking out.
+    var hurtfulAttacks: [Predator: Int] = [:]
+    /// The same, in spring and summer only, which is when a colony can go.
+    var hurtfulAttacksInSeason: [Predator: Int] = [:]
+    /// Days the colony was alive in spring and summer.
+    var daysInSeason = 0
+    /// Days of those on which it had six or more such attacks behind it in
+    /// three weeks, and so stood a chance of absconding.
+    var daysAtRisk = 0
+    /// Days of those on which disease pressure stood above 0.8, which is the
+    /// other thing that makes a colony go.
+    var daysDiseased = 0
+    /// The day disease pressure first stood above 0.8, in any season.
+    var firstDiseasedDay: Int?
+    /// The day varroa was first in the nest, and the day it first stood
+    /// above the load at which deformed wing virus takes off.
+    var varroaArrived: Int?
+    var varroaDamaging: Int?
+    /// The highest each pathogen ever stood.
+    var peakPathogen: [Pathogen: Double] = [:]
+
+    /// What was pressing on the colony the day it walked out, when it did.
+    var abscondTrace: AbscondTrace?
+}
+
+/// The state `SwarmSystem.attemptAbscond` read on the day it said yes.
+struct AbscondTrace {
+    var day: Int
+    var adults: Int
+    /// Attacks in the three weeks before that got through and hurt.
+    var attacks: [Predator: Int]
+    var diseasePressure: Double
+    /// Each pathogen's level that day, in declaration order.
+    var pathogens: [(pathogen: Pathogen, level: Double)]
+    var combCells: Int
 }
 
 enum Trials {
@@ -256,7 +293,27 @@ enum Trials {
             /// once a year rather than every day of autumn.
             var harvestedInYear = -1
 
+            var lastAttack: EntityID?
+
             for day in 0..<days {
+                let today = simulation.day
+                let adultsBefore = simulation.hive.adultCount
+                let combBefore = simulation.hive.comb.builtCells
+                let diseaseBefore = simulation.hive.pathogens.totalPressure
+                let pathogensBefore = simulation.hive.pathogens.ordered
+                for (pathogen, level) in pathogensBefore {
+                    outcome.peakPathogen[pathogen] = max(outcome.peakPathogen[pathogen] ?? 0, level)
+                }
+                let mites = simulation.hive.pathogens[.varroa]
+                if mites > 0, outcome.varroaArrived == nil { outcome.varroaArrived = today }
+                if mites > PathogenLoad.varroaVirusThreshold, outcome.varroaDamaging == nil {
+                    outcome.varroaDamaging = today
+                }
+                if diseaseBefore > 0.8, outcome.firstDiseasedDay == nil, adultsBefore > 0 {
+                    outcome.firstDiseasedDay = today
+                }
+                let wasAbsconded = absconded
+
                 for event in simulation.stepDay() {
                     switch event {
                     case .died(let kind, let cause):
@@ -277,6 +334,40 @@ enum Trials {
                     case .starving: starvedRecently = true
                     default: break
                     }
+                }
+
+                // What got through today, and what the colony had behind it.
+                let history = simulation.world.attackHistory
+                let fresh = lastAttack
+                    .flatMap { last in history.lastIndex { $0.id == last } }
+                    .map { history[($0 + 1)...] } ?? history[...]
+                lastAttack = history.last?.id ?? lastAttack
+                let season = Season(day: today)
+                let inSeason = season == .spring || season == .summer
+                for record in fresh
+                where !record.wasRepelled && (record.beesLost > 0 || record.combLost > 0) {
+                    outcome.hurtfulAttacks[record.predator, default: 0] += 1
+                    if inSeason { outcome.hurtfulAttacksInSeason[record.predator, default: 0] += 1 }
+                }
+                let pressing = history.filter {
+                    today - $0.day <= 21 && !$0.wasRepelled && ($0.beesLost > 0 || $0.combLost > 0)
+                }
+                if inSeason, !simulation.hive.bees.isEmpty || absconded {
+                    outcome.daysInSeason += 1
+                    if pressing.count >= config.abscondAttackThreshold { outcome.daysAtRisk += 1 }
+                    if diseaseBefore > 0.8 { outcome.daysDiseased += 1 }
+                }
+                if absconded, !wasAbsconded {
+                    var attacks: [Predator: Int] = [:]
+                    for record in pressing { attacks[record.predator, default: 0] += 1 }
+                    outcome.abscondTrace = AbscondTrace(
+                        day: today,
+                        adults: adultsBefore,
+                        attacks: attacks,
+                        diseasePressure: diseaseBefore,
+                        pathogens: pathogensBefore,
+                        combCells: combBefore
+                    )
                 }
 
                 outcome.totalNectar += simulation.world.todayNectarIntake
@@ -560,6 +651,91 @@ enum Trials {
         }) {
             let perColony = Double(total) / Double(max(1, outcomes.count))
             print("  " + pad(cause.displayName, 18) + padLeft(String(format: "%.0f", perColony), 6))
+        }
+    }
+
+    // MARK: - Absconding
+
+    /// `beesim --trials N --absconding`: what was pressing on every colony
+    /// that walked out, and how often attacks of each kind got through.
+    ///
+    /// An aggregate says twenty-eight colonies absconded; this says of what.
+    static func absconding(_ outcomes: [TrialOutcome], threshold: Int) {
+        let count = Double(max(1, outcomes.count))
+        let days = outcomes.reduce(0) { $0 + $1.daysInSeason }
+        let atRisk = outcomes.reduce(0) { $0 + $1.daysAtRisk }
+
+        print("")
+        print("Attacks that got through and hurt, per colony (spring and summer / all year):")
+        for predator in Predator.allCases {
+            let all = outcomes.reduce(0) { $0 + ($1.hurtfulAttacks[predator] ?? 0) }
+            guard all > 0 else { continue }
+            let season = outcomes.reduce(0) { $0 + ($1.hurtfulAttacksInSeason[predator] ?? 0) }
+            print("  " + pad(predator.displayName, 16)
+                  + padLeft(String(format: "%.2f", Double(season) / count), 7)
+                  + padLeft(String(format: "%.2f", Double(all) / count), 7)
+                  + "  " + predator.attackStyle.rawValue)
+        }
+        print(String(
+            format: "Days in spring and summer with %d or more behind it: %d of %d (%.1f%%)",
+            threshold, atRisk, days, 100 * Double(atRisk) / Double(max(1, days))
+        ))
+
+        let diseased = outcomes.reduce(0) { $0 + $1.daysDiseased }
+        print(String(
+            format: "Days in spring and summer with disease pressure above 0.8: %d of %d (%.1f%%)",
+            diseased, days, 100 * Double(diseased) / Double(max(1, days))
+        ))
+        let everDiseased = outcomes.compactMap(\.firstDiseasedDay).sorted()
+        print("Colonies whose disease pressure ever stood above 0.8: \(everDiseased.count)"
+              + (everDiseased.isEmpty ? "" : ", first on day \(everDiseased[everDiseased.count / 2]) at the median"))
+        func median(_ days: [Int]) -> String {
+            days.isEmpty ? "never" : "day \(days.sorted()[days.count / 2]) at the median"
+        }
+        let arrived = outcomes.compactMap(\.varroaArrived)
+        let damaging = outcomes.compactMap(\.varroaDamaging)
+        print("Colonies varroa reached: \(arrived.count), \(median(arrived))")
+        print("Colonies in which it stood above "
+              + String(format: "%.1f", PathogenLoad.varroaVirusThreshold)
+              + ": \(damaging.count), \(median(damaging))")
+        print("Colonies in which each pathogen ever stood above 0.5, and its mean peak:")
+        for pathogen in Pathogen.allCases {
+            let peaks = outcomes.map { $0.peakPathogen[pathogen] ?? 0 }
+            guard peaks.contains(where: { $0 > 0 }) else { continue }
+            print("  " + pad(pathogen.rawValue, 20)
+                  + padLeft("\(peaks.filter { $0 > 0.5 }.count)", 5)
+                  + padLeft(String(format: "%.2f", peaks.reduce(0, +) / count), 7))
+        }
+
+        let traces = outcomes.compactMap { outcome in outcome.abscondTrace.map { (outcome.seed, $0) } }
+        print("")
+        print("Absconded: \(traces.count)")
+        for (seed, trace) in traces {
+            let attacks = Predator.allCases
+                .compactMap { predator in trace.attacks[predator].map { "\($0) \(predator.rawValue)" } }
+                .joined(separator: ", ")
+            let total = trace.attacks.values.reduce(0, +)
+            print("  seed \(seed) day \(trace.day): \(trace.adults) adults, \(trace.combCells) cells, "
+                  + String(format: "disease %.2f (", trace.diseasePressure)
+                  + trace.pathogens.filter { $0.level >= 0.05 }
+                      .map { String(format: "%@ %.2f", $0.pathogen.rawValue, $0.level) }
+                      .joined(separator: ", ")
+                  + "), "
+                  + "\(total) attacks (\(attacks.isEmpty ? "none" : attacks))")
+        }
+
+        var byStyle: [AttackStyle: Int] = [:]
+        for (_, trace) in traces {
+            for (predator, count) in trace.attacks { byStyle[predator.attackStyle, default: 0] += count }
+        }
+        let total = byStyle.values.reduce(0, +)
+        if total > 0 {
+            print("  Of the attacks behind them:")
+            for style in [AttackStyle.field, .entrance, .comb, .pilfer, .catastrophic, .parasite] {
+                guard let count = byStyle[style] else { continue }
+                print("    " + pad(style.rawValue, 14) + padLeft("\(count)", 5)
+                      + padLeft(String(format: "%.0f%%", 100 * Double(count) / Double(total)), 6))
+            }
         }
     }
 }

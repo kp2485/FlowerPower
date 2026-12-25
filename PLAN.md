@@ -2208,12 +2208,13 @@ and came out 76%, 74% and 83%; three workers either way moves a row by as
 much as the sizes differ, which is the honest width of these numbers.
 
 **The whole gap is absconding.** As many starve at every size. What a real
-swarm does that the handful did not is abandon the nest under predation:
-17 to 28 colonies in 400, against 4. Why was not traced. `SwarmSystem`
-lets a colony go after six raids that hurt in three weeks, and a colony
-that is big in its first summer presumably meets more of them. Nothing
-was retuned: Kyle's answer on predators the same day was to leave them.
-`abscondAttackThreshold` and `abscondMaximumChance` are the levers.
+swarm does that the handful did not is abandon the nest: 17 to 28 colonies
+in 400, against 4. Nothing was retuned.
+
+*Corrected the same day.* This paragraph first said they abandoned it
+"under predation" and guessed at raids. That was wrong, and was said to
+Kyle and written into pull request 14 before it was checked. Traced, it
+is varroa: see "why a real swarm walks out more" below.
 
 Everything else, at the new default (200 colonies unless said):
 
@@ -2328,13 +2329,94 @@ mode; a phone. The watch app builds and was not run.
   died. Both were true at the old size and are plainer at the new one
   (0 of 133 adults on day 60, seed 99, 168 workers). Whether a real colony
   has that gap is worth an afternoon with the literature.
-- **Why real-sized colonies abscond more** was not traced, as above.
+- **Why real-sized colonies abscond more** was not traced when this was
+  written. It has been since: the next entry.
 - **The comb a swarm arrives with**, as above: about 27,000 cells for an
   ordinary swarm on its first day.
 - **The last first-run page at very large text** puts "Not Now" below the
   fold with the page dots over the button above it. It scrolls, and it was
   like that before today.
 
+
+
+### 2026-12-25 — why a real swarm walks out more: varroa, fifty days sooner
+
+Kyle asked for the trace. The answer is not the one written above.
+
+**It is not predators.** `beesim --absconding` (new) records what
+`SwarmSystem.attemptAbscond` read on the day each colony went. Of the 28
+that walked out from an ordinary swarm, 27 had disease pressure between
+0.85 and 1.00 and at most four attacks behind them, where the rule needs
+six; one, on day 171, went for raids. Attacks that get through and hurt
+come at the same rate to both sizes (crab spider 5.3 and 5.5 a colony in
+spring and summer, dragonfly 3.7 and 3.8), and a colony has six behind it
+on 0.1% of days at either size.
+
+**It is varroa and the virus it carries.** Every one of the 27 had varroa
+at 0.56 to 0.86 and deformed wing virus at 0.64 to 1.00, between day 380
+and day 533: the second spring and summer.
+
+400 colonies, 720 days, `--patches 9 --restock 45 --world`:
+
+| | 24 workers | 164 workers |
+|---|---|---|
+| colonies varroa reached | 261 | 276 |
+| the day it arrived, median | 256 | 203 |
+| colonies in which it passed 0.3, where the virus takes off | 120 | 145 |
+| the day it did, median | 520 | 479 |
+| colonies whose disease pressure passed 0.8 | 44 | 88 |
+| the day it did, median | 536 | 495 |
+| absconded | 4 | 28 |
+
+**Why sooner.** A pathogen's daily chance of arriving is scaled by
+`min(1, foragers / 60)` (`DiseaseSystem.introducePathogens`): it comes in
+on drifting and robbing bees, so on traffic. A handful flies a few
+foragers for its first months; an ordinary swarm flies sixty from its
+first day. That is the only term in arrival with the colony's size in it,
+and it buys the mites about fifty days.
+
+**Why fifty days is the whole gap.** A colony can only abscond in spring
+and summer, and the second summer ends on day 540. Pressure passes 0.8 on
+day 495 from a real swarm, with six weeks of summer left to go in, and on
+day 536 from the handful, with four days. The handful's sick colonies are
+still standing when a two-year run stops counting.
+
+Two checks that it is this and nothing else:
+
+| | 24 workers | 164 workers |
+|---|---|---|
+| alive at two years, 400 colonies | 330 (82%) | 307 (77%) |
+| the same with no disease (`pathogenArrivalMultiplier=0`) | 344 (86%) | 367 (92%) |
+| alive at three years, 200 colonies | 85 (43%) | 92 (46%) |
+| absconded in three years | 34 | 42 |
+
+With no disease the real swarm is the sturdier, and starves a third as
+often (10 colonies against 29). At three years the two are level. **So
+"a real swarm is five points harder" is true at two years and is a
+matter of when, not whether:** the same colonies are lost a season
+sooner. The Settings figures, which stop at the second spring, stand.
+
+**How true to life.** Mites arriving with traffic is real: they come on
+drifting and robbing bees. An untreated colony failing in its second or
+third year is the ordinary course. Two compressions, neither touched:
+
+- **A swarm carries its mites with it.** In life a swarm leaves with a
+  share of the parent's mites on its bees and has a broodless spell that
+  sets them back. Here every founding colony starts clean and waits for
+  them to arrive.
+- **The game calls the end absconding.** A European colony collapsing
+  under deformed wing virus mostly dwindles: its bees die away from the
+  nest and the cavity is found empty with honey in it. Beekeepers call
+  that absconding too, but it is a death, not a departure. Colonies went
+  here with as few as 16 adults.
+
+Nothing in the engine was changed. `beesim --absconding` stays: it adds a
+section after the report and leaves the report itself byte for byte
+(checked against the earlier 164-worker run).
+
+**Not done.** The trace was not run on Forgiving or Harsh, or with the
+world off. Whether founding colonies should carry mites, and whether a
+virus collapse should be told as a collapse, are Kyle's to decide.
 
 ## 3. What is next
 

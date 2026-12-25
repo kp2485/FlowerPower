@@ -183,8 +183,13 @@ public struct SimulationConfig: Codable, Equatable, Sendable {
     /// Measured at 400 colonies over two years (PLAN.md, 2026-12-25): 82%
     /// alive from 24, 78% from 64, 77% from 164, 75% from 264. A real swarm
     /// is a slightly harder two years than the handful the game used to
-    /// start with, all of it colonies absconding under predation, and
-    /// nothing was retuned to hide that.
+    /// start with, and nothing was retuned to hide that. The whole gap is
+    /// varroa: a colony that flies sixty foragers from its first day meets
+    /// mites about fifty days sooner, so the collapse that comes to a
+    /// handful after its second summer comes to a real swarm inside it. At
+    /// three years the two are level (46% against 43% of 200), and with no
+    /// disease at all the real swarm is the sturdier (92% against 86% of
+    /// 400). Traced with `beesim --absconding`; PLAN.md, 2026-12-25.
     ///
     /// It does not touch a swarm that is followed, adopted or moved: those
     /// bring their own bees. See `swarmProvisionWorkers`.
