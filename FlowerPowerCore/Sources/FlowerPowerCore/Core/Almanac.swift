@@ -194,7 +194,7 @@ public struct Almanac: Codable, Equatable, Sendable {
             let wasMeaningful = peakHoney > 0 && honey > peakHoney * 1.05
             peakHoney = honey
             if wasMeaningful, Season(day: day) != .winter {
-                write(.stores, "Stores reach a new high of \(Int(honey.rounded())) units.", day: day)
+                write(.stores, "Stores reach a new high of \(honey.asWeight).", day: day)
             }
         }
 
@@ -242,18 +242,18 @@ public struct Almanac: Codable, Equatable, Sendable {
             case .supersededQueen:
                 write(.queen, "\(queen) is superseded.", day: day)
             case .swarmed(let lost):
-                write(.swarm, "A swarm leaves with \(lost.counted("bee")) and the old queen.", day: day)
+                write(.swarm, "A swarm leaves with \(lost.scaled("bees")) and the old queen.", day: day)
             case .swarmPreparing(let departs):
                 write(.swarm, "Swarm cells are capped; the colony will divide in about \(max(1, departs - day)) days.", day: day)
             case .swarmAbandoned:
                 write(.swarm, "The swarm is called off. The bees tear down their queen cells.", day: day)
             case .combAdded(let cells):
-                write(.colony, "The nest is opened up: room for \(cells) more cells.", day: day)
+                write(.colony, "The nest is opened up: room for \(cells.scaled("more cells")).", day: day)
             case .colonyDivided(let left):
-                write(.swarm, "The colony is divided on purpose. \(left.counted("bee")) leave with \(queen); "
+                write(.swarm, "The colony is divided on purpose. \(left.scaled("bees")) leave with \(queen); "
                       + "the flying bees stay.", day: day)
             case .absconded(let lost):
-                write(.colony, "The colony absconds, \(lost.counted("bee")) abandoning the nest.", day: day)
+                write(.colony, "The colony absconds, \(lost.scaled("bees")) abandoning the nest.", day: day)
             case .layingWorkersAppeared:
                 write(.queen, "Laying workers appear. There is no way back from this.", day: day)
             case .colonyCollapsed:
@@ -263,9 +263,9 @@ public struct Almanac: Codable, Equatable, Sendable {
             case .attackRepelled(let predator):
                 write(.threat, "The \(predator.displayName.lowercased()) is driven off.", day: day)
             case .raidSucceeded(let predator, let stores):
-                write(.threat, "\(predator.displayName) get in and take \(Int(stores.rounded())) units of stores.", day: day)
+                write(.threat, "\(predator.displayName) get in and take \(stores.asWeight) of stores.", day: day)
             case .combLost(let count):
-                write(.threat, "\(count.counted("cell")) of comb are destroyed.", day: day)
+                write(.threat, "\(count.scaled("cells")) of comb are destroyed.", day: day)
             case .infectionDetected(let pathogen):
                 write(.disease, "\(pathogen.displayName) is found in the colony.", day: day)
             case .infectionCritical(let pathogen):
@@ -273,13 +273,13 @@ public struct Almanac: Codable, Equatable, Sendable {
             case .infectionCleared(let pathogen):
                 write(.disease, "The colony clears \(pathogen.nameInSentence).", day: day)
             case .winterStoresLow(let have, let need):
-                write(.stores, "Winter stores are short: \(Int(have.rounded())) of \(Int(need.rounded())) needed.", day: day)
+                write(.stores, "Winter stores are short: \(have.asWeight) of the \(need.asWeight) needed.", day: day)
             case .entranceSealed(let sealed):
                 write(.colony, sealed
                       ? "The bees seal the entrance with propolis for winter."
                       : "The entrance is left open through the winter.", day: day)
             case .honeyTaken(let units):
-                write(.harvest, "\(Int(units.rounded())) units of honey are taken.", day: day)
+                write(.harvest, "\(units.asWeight) of honey is taken.", day: day)
             case .fed(let units):
                 // Deliberately not deducted from the year's `honeyTaken`
                 // tally. What the player took in a given year is a fact about
@@ -288,7 +288,7 @@ public struct Almanac: Codable, Equatable, Sendable {
                 // otherwise show a harvest it never had. The line says it
                 // instead — which is what the almanac is for.
                 write(.harvest,
-                      "\(Int(units.rounded())) units of honey are given back to the bees.",
+                      "\(units.asWeight) of honey is given back to the bees.",
                       day: day)
             case .postureAdopted(let posture):
                 if posture != .instinct {
@@ -354,10 +354,10 @@ public extension Almanac {
         var notes: [String] = []
 
         if tally.peakHoney > 0 {
-            notes.append("The stores reached \(Int(tally.peakHoney.rounded())) units at their highest.")
+            notes.append("The stores reached \(tally.peakHoney.asWeight) at their highest.")
         }
         if tally.honeyTaken > 0 {
-            notes.append("You took \(Int(tally.honeyTaken.rounded())) units of it.")
+            notes.append("You took \(tally.honeyTaken.asWeight) of it.")
         }
         if tally.swarms > 0 {
             notes.append(tally.swarms == 1
@@ -370,7 +370,7 @@ public extension Almanac {
                 : "You divided it \(tally.splits) times.")
         }
         if tally.combAdded > 0 {
-            notes.append("You gave the bees \(tally.combAdded.counted("cell")) of comb.")
+            notes.append("You gave the bees \(tally.combAdded.scaled("cells")) of comb.")
         }
         if tally.queensRaised > 0 {
             notes.append(queenNote(tally))

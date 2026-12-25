@@ -294,13 +294,9 @@ extension Simulation {
             return WatchDecision(
                 kind: .feed,
                 title: "Short for winter",
-                detail: String(
-                    format: "They are %.0f short of the %.0f they need, and you have "
-                        + "%.0f put by. What goes back is honey like any other.",
-                    storesShortfall,
-                    world.hive.winterStoresRequired,
-                    world.honeyTaken
-                ),
+                detail: "They are \(storesShortfall.asWeight) short of the "
+                    + "\(world.hive.winterStoresRequired.asWeight) they need, and you have "
+                    + "\(world.honeyTaken.asWeight) put by. What goes back is honey like any other.",
                 options: [.init(identifier: "colony.feed", title: "Feed Them")]
             )
         }
@@ -367,11 +363,8 @@ extension Simulation {
             return WatchSummary.Gauge(
                 meaning: .winterStores,
                 value: snapshot.stores.winterReadiness,
-                caption: String(
-                    format: "%.0f of %.0f",
-                    snapshot.stores.edibleEnergy,
-                    snapshot.stores.winterRequirement
-                )
+                caption: "\(snapshot.stores.edibleEnergy.asWeight) of "
+                    + snapshot.stores.winterRequirement.asWeight
             )
         }
 
@@ -379,7 +372,7 @@ extension Simulation {
             return WatchSummary.Gauge(
                 meaning: .combSpace,
                 value: max(0, 1 - hive.combOccupancy),
-                caption: "\(hive.freeCells.counted("cell")) free"
+                caption: "\(hive.freeCells.scaled("cells")) free"
             )
         }
 
@@ -388,7 +381,7 @@ extension Simulation {
         return WatchSummary.Gauge(
             meaning: .population,
             value: min(1, Double(hive.population) / Double(capacity)),
-            caption: "\(hive.population.counted("bee"))"
+            caption: "\(hive.population.scaled("bees"))"
         )
     }
 

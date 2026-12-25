@@ -99,7 +99,7 @@ struct OnboardingView: View {
             title: "Flowers are your part",
             lines: [
                 "Photograph a real flower and your bees can work it. They will find what grows wild around them too, but a flower you bring them is far richer, and a colony left to the wild alone often does not see its first spring.",
-                "And flowers do not last. A patch is at its best for about two months and is gone a few months later, so a garden photographed once in spring is empty by autumn. Keep finding new ones, and keep them across different families, so that whatever the season there is something still in bloom."
+                "And flowers do not last. \(GardenClock.rule(config: .standard, realSecondsPerTick: SimClock.defaultRealSecondsPerTick)) A garden photographed on one walk is empty a fortnight later. Keep finding new ones, and keep them across different families, so that whatever the season there is something still in bloom."
             ]
         ),
         Page(

@@ -231,11 +231,8 @@ public struct ColonyNews: Equatable, Sendable {
             news.append(ColonyNews(
                 identifier: "feed-\(after.day / Season.daysPerYear)",
                 title: "The colony is short for winter",
-                body: String(
-                    format: "They are %.0f units short of what they need, and you have "
-                        + "honey put by. Feeding them is the only thing left that helps.",
-                    after.storesShortfall
-                )
+                body: "They are \(after.storesShortfall.asWeight) short of what they need, and you have "
+                    + "honey put by. Feeding them is the only thing left that helps."
             ))
         }
         // The one piece of good news the game ever interrupts anybody with,

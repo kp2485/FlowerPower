@@ -188,14 +188,18 @@ struct CombLayoutTests {
             #expect(!cell.detail.isEmpty)
             // A detail assembled out of a snapshot full of `Double`s is one
             // stray interpolation away from "6.0000001 units of it" — a
-            // sentence no screen would ever have shown. Full stops are fine;
-            // a full stop with digits on both sides of it is the bug.
+            // sentence no screen would ever have shown. Full stops are fine,
+            // and so is a weight said to a tenth of a kilogram, "4.2 kg";
+            // any other full stop with digits on both sides of it is the bug.
             #expect(!Self.hasADecimalPoint(cell.detail), "\(cell.detail)")
             #expect(!Self.hasADecimalPoint(cell.title), "\(cell.title)")
         }
     }
 
     /// Whether a sentence contains a number nobody could read aloud.
+    ///
+    /// A weight is the one decimal that is meant: `asWeight` gives a single
+    /// tenth and then " kg", and nothing else in a detail does.
     private static func hasADecimalPoint(_ text: String) -> Bool {
         let characters = Array(text)
         for position in characters.indices where characters[position] == "." {
@@ -203,10 +207,21 @@ struct CombLayoutTests {
                   position < characters.index(before: characters.endIndex)
             else { continue }
             if characters[position - 1].isNumber, characters[position + 1].isNumber {
+                let after = String(characters[(position + 2)...].prefix(3))
+                if after == " kg" { continue }
                 return true
             }
         }
         return false
+    }
+
+    @Test("A weight's tenth is not a stray number, and a long decimal is")
+    func whatCountsAsStray() {
+        #expect(!Self.hasADecimalPoint("The nest holds 4.2 kg of it."))
+        #expect(!Self.hasADecimalPoint("920 g of edible stores. Nothing more."))
+        #expect(Self.hasADecimalPoint("6.0000001 units of it"))
+        #expect(Self.hasADecimalPoint("4.25 kg of it"))
+        #expect(Self.hasADecimalPoint("35.5 degrees"))
     }
 
     @Test("Every region has a title and a detail")

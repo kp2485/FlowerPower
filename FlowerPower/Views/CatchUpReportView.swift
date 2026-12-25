@@ -33,8 +33,16 @@ struct CatchUpReportView: View {
     /// this view redraws each time a group is opened.
     private let digest: ReportDigest
 
-    init(report: CatchUpReport, onDismiss: @escaping () -> Void) {
+    /// Closes the report onto the Colony tab, where the questions are.
+    private let onSeeDecisions: () -> Void
+
+    init(
+        report: CatchUpReport,
+        onSeeDecisions: @escaping () -> Void,
+        onDismiss: @escaping () -> Void
+    ) {
         self.report = report
+        self.onSeeDecisions = onSeeDecisions
         self.onDismiss = onDismiss
         digest = ReportDigest(report: report)
     }
@@ -51,6 +59,14 @@ struct CatchUpReportView: View {
             ScrollView {
                 VStack(spacing: 16) {
                     Header(report: report, headline: store.snapshot.headline)
+
+                    // What they are still asking, before any of the
+                    // figures: it is the only part of this sheet there is
+                    // anything to do about.
+                    let waiting = AwayStory.waiting(in: store.snapshot)
+                    if !waiting.isEmpty {
+                        WaitingCard(waiting: waiting, action: onSeeDecisions)
+                    }
 
                     PopulationChangeCard(report: report)
 
@@ -93,29 +109,88 @@ struct CatchUpReportView: View {
 
 // MARK: - Sections
 
+/// How long it was, what happened, and how they are now.
+///
+/// The middle of those is new. It was a count of days over the colony's
+/// present headline, and everything between the two was left to the cards
+/// below to add up to.
 private struct Header: View {
 
     let report: CatchUpReport
     let headline: String
 
-    var body: some View {
-        VStack(spacing: 8) {
-            Text(elapsedDescription)
-                .font(.title3.weight(.semibold))
-            Text(headline)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-        }
-        .frame(maxWidth: .infinity)
-        .card()
-    }
+    private var story: String { AwayStory.paragraph(for: report) }
 
-    private var elapsedDescription: String {
-        let days = report.daysSimulated
-        if days >= 2 { return "\(days) days passed in the hive" }
-        if days == 1 { return "A day passed in the hive" }
-        return "A few hours passed"
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(AwayStory.elapsed(
+                for: report,
+                realSecondsPerDay: SimClock.defaultRealSecondsPerTick * Double(SimClock.ticksPerDay)
+            ))
+            .font(.title3.weight(.semibold))
+            .fixedSize(horizontal: false, vertical: true)
+
+            if !story.isEmpty {
+                Text(story)
+                    .font(.body)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Label {
+                Text("Now: \(headline)")
+            } icon: {
+                Image(systemName: "hexagon.fill")
+                    .foregroundStyle(Theme.honey)
+            }
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// What the colony is still waiting to be told.
+///
+/// The report ended at the last infection and left the player to find, on
+/// the screen behind it, that there were two questions open with a day left
+/// on one of them. They are said here, by name, and the button goes to them.
+private struct WaitingCard: View {
+
+    let waiting: [String]
+    let action: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionTitle(
+                waiting.count == 1 ? "They are asking you something" : "They are asking you \(waiting.count) things",
+                systemImage: "questionmark.bubble.fill"
+            )
+
+            ForEach(waiting, id: \.self) { question in
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Image(systemName: "hexagon")
+                        .font(.caption)
+                        .foregroundStyle(Theme.honey)
+                        .accessibilityHidden(true)
+                    Text(question)
+                        .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            Button(action: action) {
+                Text(waiting.count == 1 ? "Answer It" : "Answer Them")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(Theme.honey)
+            .padding(.top, 2)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
     }
 }
 
@@ -221,6 +296,10 @@ private struct HighlightGroupRow: View {
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                // A disclosure's label is a button's, and a button centres
+                // what wraps: the tally's first line sat indented over its
+                // second.
+                .multilineTextAlignment(.leading)
 
                 Spacer(minLength: 0)
             }
@@ -252,7 +331,7 @@ private struct PopulationChangeCard: View {
 
             let net = report.netPopulationChange
             Label(
-                net >= 0 ? "The colony grew by \(net)" : "The colony shrank by \(-net)",
+                net >= 0 ? "The colony grew by \(net.asBees)" : "The colony shrank by \((-net).asBees)",
                 systemImage: net >= 0 ? "arrow.up.right" : "arrow.down.right"
             )
             .font(.subheadline.weight(.medium))
@@ -272,7 +351,7 @@ private struct PopulationChangeCard: View {
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                                 Spacer()
-                                Text("\(count)")
+                                Text(count.asBees)
                                     .font(.caption.monospacedDigit())
                                     .foregroundStyle(.secondary)
                             }
@@ -294,6 +373,8 @@ private struct PopulationChangeCard: View {
     }
 }
 
+/// A count of bees, eggs or cells. The engine's figure in, what it stands
+/// for out: sixty to each (`ColonyScale`).
 private struct Stat: View {
 
     let value: Int
@@ -302,7 +383,7 @@ private struct Stat: View {
 
     var body: some View {
         VStack(spacing: 3) {
-            Text("\(value)")
+            Text(value.asBees)
                 .font(.title3.weight(.semibold).monospacedDigit())
                 .foregroundStyle(tint)
                 .lineLimit(1)
@@ -315,7 +396,7 @@ private struct Stat: View {
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(label): \(value)")
+        .accessibilityLabel("\(label): \(value.asBees)")
     }
 }
 
@@ -323,21 +404,63 @@ private struct RaidsCard: View {
 
     let report: CatchUpReport
 
+    /// The raiders, grouped by the way they attack, gravest way first.
+    /// Within a way: most often first, and by name where two came as often,
+    /// because a dictionary's own order is a different one every launch.
+    private var manners: [(style: AttackStyle, names: String)] {
+        let order: [AttackStyle] = [.catastrophic, .entrance, .field, .pilfer, .comb, .parasite]
+        let counts = Dictionary(grouping: report.attacks, by: { $0 }).mapValues(\.count)
+        return order.compactMap { style in
+            let raiders = counts
+                .filter { $0.key.attackStyle == style }
+                .sorted { $0.value != $1.value ? $0.value > $1.value : $0.key.displayName < $1.key.displayName }
+            guard !raiders.isEmpty else { return nil }
+            let names = raiders
+                .map { $0.value > 1 ? "\($0.key.displayName) ×\($0.value)" : $0.key.displayName }
+                .joined(separator: ", ")
+            return (style, names)
+        }
+    }
+
+    private static func phrase(for style: AttackStyle) -> String {
+        switch style {
+        case .catastrophic: return "Tore at the nest itself"
+        case .entrance: return "Came at the entrance"
+        case .field: return "Lay in wait among the flowers"
+        case .pilfer: return "Stole from the stores"
+        case .comb: return "Got into the comb"
+        case .parasite: return "Lived on the bees"
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             SectionTitle("Raids", systemImage: "shield.slash.fill")
 
-            let counts = Dictionary(grouping: report.attacks, by: { $0 }).mapValues(\.count)
-            ForEach(counts.sorted(by: { $0.value > $1.value }), id: \.key) { predator, count in
-                Label(
-                    count > 1 ? "\(predator.displayName) ×\(count)" : predator.displayName,
-                    systemImage: Theme.symbol(for: predator)
-                )
-                .font(.subheadline)
+            // By how they came, not one glyph a line: the glyph says the
+            // manner of the raid, and twelve lines of three glyphs taught
+            // nobody what an eye or a door meant. Each manner is said once,
+            // in words, with who came that way under it.
+            ForEach(manners, id: \.style) { manner in
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Image(systemName: manner.style.symbolName)
+                        .frame(width: 26)
+                        .foregroundStyle(Theme.caution)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(Self.phrase(for: manner.style))
+                            .font(.subheadline.weight(.medium))
+                        Text(manner.names)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .accessibilityElement(children: .combine)
             }
 
             if report.storesRaided > 0 {
-                Text("\(Int(report.storesRaided.rounded()).counted("unit")) of stores taken.")
+                Text("\(report.storesRaided.asWeight) of stores taken.")
                     .font(.caption)
                     .foregroundStyle(Theme.alarm)
             }

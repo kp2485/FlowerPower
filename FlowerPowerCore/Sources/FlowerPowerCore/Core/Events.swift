@@ -119,6 +119,30 @@ public enum SimEvent: Equatable, Sendable {
 }
 
 /// Aggregated outcome of a span of simulated time.
+/// How far a catch-up has got: told to whoever is drawing the wait.
+public struct CatchUpProgress: Equatable, Sendable {
+    /// Hive days simulated so far, of `daysTotal`.
+    public let daysDone: Int
+    public let daysTotal: Int
+    /// The hive day it has reached, counted from the colony's first.
+    public let day: Int
+
+    public init(daysDone: Int, daysTotal: Int, day: Int) {
+        self.daysDone = daysDone
+        self.daysTotal = daysTotal
+        self.day = day
+    }
+
+    public var fraction: Double {
+        daysTotal > 0 ? min(1, max(0, Double(daysDone) / Double(daysTotal))) : 1
+    }
+
+    /// The season it is passing through.
+    public var season: Season { Season(day: day) }
+    /// The year of the colony's life it is in, from one.
+    public var year: Int { day / Season.daysPerYear + 1 }
+}
+
 public struct CatchUpReport: Equatable, Sendable {
 
     public var ticksSimulated: Int = 0

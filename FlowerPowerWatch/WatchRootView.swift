@@ -347,9 +347,11 @@ private struct NumbersPage: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 8) {
-                WatchStatRow(label: "Bees", value: "\(summary.population)", tint: WatchTheme.worker)
-                WatchStatRow(label: "Brood", value: "\(summary.broodCount)", tint: WatchTheme.honey)
-                WatchStatRow(label: "Honey", value: String(format: "%.0f", summary.honey), tint: WatchTheme.honey)
+                // As the phone says them: sixty bees to each one the engine
+                // follows, and stores by weight (`ColonyScale`).
+                WatchStatRow(label: "Bees", value: summary.population.asBees, tint: WatchTheme.worker)
+                WatchStatRow(label: "Brood", value: summary.broodCount.asBees, tint: WatchTheme.honey)
+                WatchStatRow(label: "Honey", value: summary.honey.asWeight, tint: WatchTheme.honey)
                 WatchStatRow(label: "Day", value: "\(summary.day)", tint: .secondary)
 
                 Text(summary.generatedAt, style: .relative)

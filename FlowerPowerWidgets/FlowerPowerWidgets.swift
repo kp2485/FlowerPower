@@ -173,12 +173,15 @@ struct HiveWidgetView: View {
                             .minimumScaleFactor(0.7)
                     } else {
                         HStack {
-                            Label("\(summary.population)", systemImage: "hexagon.fill")
+                            // As the app says them: sixty bees to each one
+                            // the engine follows, and stores by weight
+                            // (`ColonyScale`).
+                            Label(summary.population.asBees, systemImage: "hexagon.fill")
                                 .accessibilityLabel("Bees")
-                                .accessibilityValue("\(summary.population)")
-                            Label("\(Int(summary.honey.rounded()))", systemImage: "drop.fill")
+                                .accessibilityValue(summary.population.asBees)
+                            Label(summary.honey.asWeight, systemImage: "drop.fill")
                                 .accessibilityLabel("Honey")
-                                .accessibilityValue("\(Int(summary.honey.rounded()))")
+                                .accessibilityValue(summary.honey.asWeight)
                         }
                         .font(.caption2.monospacedDigit())
                         .foregroundStyle(.secondary)
@@ -343,8 +346,8 @@ struct ActivityScene: View {
     var body: some View {
         HStack(spacing: 10) {
             if let guards = state.guards {
-                Label("\(guards)", systemImage: "shield.fill")
-                    .accessibilityLabel(guards == 1 ? "1 guard on the entrance" : "\(guards) guards on the entrance")
+                Label(guards.asBees, systemImage: "shield.fill")
+                    .accessibilityLabel("\(guards.scaled("guards")) on the entrance")
             }
             if let alarm = state.alarm {
                 HStack(spacing: 3) {
@@ -359,19 +362,19 @@ struct ActivityScene: View {
                 .accessibilityValue("\(Int((alarm * 100).rounded())) per cent")
             }
             if let lost = state.beesLost {
-                Label("\(lost)", systemImage: "hexagon")
-                    .accessibilityLabel(lost == 1 ? "1 bee lost" : "\(lost) bees lost")
+                Label(lost.asBees, systemImage: "hexagon")
+                    .accessibilityLabel("\(lost.scaled("bees")) lost")
             }
             if let stores = state.storesLost, stores >= 1 {
-                Label("\(Int(stores.rounded()))", systemImage: "drop.fill")
-                    .accessibilityLabel("\(Int(stores.rounded())) honey taken")
+                Label(stores.asWeight, systemImage: "drop.fill")
+                    .accessibilityLabel("\(stores.asWeight) of honey taken")
             }
             if let departing = state.departing {
                 // An estimate while they gather, a count once they have gone.
-                Label(state.phase == .resolved ? "\(departing)" : "~\(departing)", systemImage: "hexagon.fill")
+                Label(state.phase == .resolved ? departing.asBees : "~\(departing.asBees)", systemImage: "hexagon.fill")
                     .accessibilityLabel(state.phase == .resolved
-                        ? "\(departing) bees left"
-                        : "About \(departing) bees ready to leave")
+                        ? "\(departing.scaled("bees")) left"
+                        : "About \(departing.scaled("bees")) ready to leave")
             }
             if let cells = state.queenCells, cells > 0 {
                 Label("\(cells)", systemImage: "crown.fill")

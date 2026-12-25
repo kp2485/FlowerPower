@@ -67,27 +67,45 @@ extension EnvironmentValues {
     @Entry var lastLook: LastLook?
 }
 
+/// What a change is a change *in*, which decides how it is said: a count of
+/// bees is sixty to each one the engine follows, and stores are a weight
+/// (`ColonyScale`).
+enum DeltaMeasure {
+    case bees
+    case weight
+
+    /// The size of a change, without its sign. `rounded` is in the engine's
+    /// own figures, already rounded to a whole bee or a whole unit.
+    func text(_ rounded: Int) -> String {
+        switch self {
+        case .bees: return abs(rounded).asBees
+        case .weight: return Double(abs(rounded)).asWeight
+        }
+    }
+}
+
 /// The chip's change, said aloud. A tile's own label replaces whatever is
 /// inside it, so the chip's label was never reached.
-func spoken(delta: Double?) -> String {
+func spoken(delta: Double?, as measure: DeltaMeasure) -> String {
     guard let delta else { return "" }
     let rounded = Int(delta.rounded())
     guard rounded != 0 else { return "" }
     return rounded > 0
-        ? ", up \(rounded) since you last looked"
-        : ", down \(abs(rounded)) since you last looked"
+        ? ", up \(measure.text(rounded)) since you last looked"
+        : ", down \(measure.text(rounded)) since you last looked"
 }
 
-/// "+120" or "−8", small, under a figure.
+/// "+7,200" or "−320 g", small, under a figure.
 struct DeltaChip: View {
 
     let delta: Double
+    let measure: DeltaMeasure
 
     private var rounded: Int { Int(delta.rounded()) }
 
     var body: some View {
         if rounded != 0 {
-            Text(rounded > 0 ? "+\(rounded)" : "\u{2212}\(abs(rounded))")
+            Text(rounded > 0 ? "+\(measure.text(rounded))" : "\u{2212}\(measure.text(rounded))")
                 .font(.caption2.weight(.semibold).monospacedDigit())
                 .foregroundStyle(rounded > 0 ? Theme.healthy : Theme.caution)
                 .padding(.horizontal, 6)
@@ -97,7 +115,7 @@ struct DeltaChip: View {
                     in: Capsule()
                 )
                 .transition(.scale.combined(with: .opacity))
-                .accessibilityLabel(rounded > 0 ? "up \(rounded) since you last looked" : "down \(abs(rounded)) since you last looked")
+                .accessibilityLabel(rounded > 0 ? "up \(measure.text(rounded)) since you last looked" : "down \(measure.text(rounded)) since you last looked")
         }
     }
 }

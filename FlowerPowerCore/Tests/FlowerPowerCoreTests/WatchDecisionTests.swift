@@ -221,7 +221,8 @@ struct WatchDecisionTests {
         #expect(decision.options.map(\.identifier) == ["colony.feed"])
         #expect(decision.options.map(\.title) == ["Feed Them"])
         #expect(decision.daysRemaining == nil, "a state, not a countdown")
-        #expect(decision.detail.contains("300"), "it should say what there is to give")
+        // The 300 units banked, by weight.
+        #expect(decision.detail.contains("12 kg"), "it should say what there is to give")
     }
 
     @Test("Nothing banked is nothing to ask about")

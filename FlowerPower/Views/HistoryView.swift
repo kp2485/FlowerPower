@@ -123,8 +123,15 @@ private struct PopulationChart: View {
     /// bands are drawn to — a band has to be given a height, and giving it one
     /// the scale does not share would clip it.
     private var ceiling: Double {
-        let tallest = samples.map { Double(max($0.adults, $0.brood)) }.max() ?? 1
-        return max(10, (tallest * 1.1).rounded(.up))
+        let tallest = samples.map { Self.bees(max($0.adults, $0.brood)) }.max() ?? 1
+        return max(600, (tallest * 1.1).rounded(.up))
+    }
+
+    /// A count as the bees it stands for, sixty to each one the engine
+    /// follows (`ColonyScale`). Not rounded to the hundred, as the figures in
+    /// words are: a line drawn through rounded points has steps in it.
+    private static func bees(_ simulated: Int) -> Double {
+        Double(simulated * ColonyScale.beesPerBee)
     }
 
     /// Where the lines start, where they end and how high they got, which is
@@ -135,19 +142,19 @@ private struct PopulationChart: View {
         }
         let peak = samples.map(\.adults).max() ?? last.adults
         return "\(samples.count.counted("day")). "
-            + "Adults from \(first.adults) to \(last.adults), at most \(peak). "
-            + "Brood from \(first.brood) to \(last.brood). "
-            + "\(last.winterBees) winter bees now."
+            + "Adults from \(first.adults.asBees) to \(last.adults.asBees), at most \(peak.asBees). "
+            + "Brood from \(first.brood.asBees) to \(last.brood.asBees). "
+            + "\(last.winterBees.scaled("winter bees")) now."
     }
 
     var body: some View {
         ChartCard(
             title: "Population",
             symbolName: "person.3.fill",
-            caption: samples.last.map { "\($0.adults) adults, \($0.brood) brood" },
+            caption: samples.last.map { "\($0.adults.asBees) adults, \($0.brood.asBees) brood" },
             summary: summary,
             selected: selected,
-            readout: { "\($0.adults) adults, \($0.brood) brood, \($0.winterBees) winter bees" }
+            readout: { "\($0.adults.asBees) adults, \($0.brood.asBees) brood, \($0.winterBees.scaled("winter bees"))" }
         ) {
             Chart {
                 SeasonBands(spans: spans, ceiling: ceiling)
@@ -161,7 +168,7 @@ private struct PopulationChart: View {
                 ForEach(samples) { sample in
                     LineMark(
                         x: .value("Day", Double(sample.day)),
-                        y: .value("Bees", Double(sample.adults)),
+                        y: .value("Bees", Self.bees(sample.adults)),
                         series: .value("Series", "Adults")
                     )
                     .foregroundStyle(by: .value("Series", "Adults"))
@@ -169,7 +176,7 @@ private struct PopulationChart: View {
 
                     LineMark(
                         x: .value("Day", Double(sample.day)),
-                        y: .value("Bees", Double(sample.brood)),
+                        y: .value("Bees", Self.bees(sample.brood)),
                         series: .value("Series", "Brood")
                     )
                     .foregroundStyle(by: .value("Series", "Brood"))
@@ -177,7 +184,7 @@ private struct PopulationChart: View {
 
                     LineMark(
                         x: .value("Day", Double(sample.day)),
-                        y: .value("Bees", Double(sample.winterBees)),
+                        y: .value("Bees", Self.bees(sample.winterBees)),
                         series: .value("Series", "Winter bees")
                     )
                     .foregroundStyle(by: .value("Series", "Winter bees"))
@@ -279,9 +286,9 @@ private struct StoresChart: View {
         let lowest = samples.map(\.edibleEnergy).min() ?? last.edibleEnergy
         let short = last.edibleEnergy < last.winterRequirement
         return "\(samples.count.counted("day")). "
-            + "Stores from \(Int(first.edibleEnergy.rounded())) to "
-            + "\(Int(last.edibleEnergy.rounded())) units, lowest \(Int(lowest.rounded())). "
-            + "The winter needs \(Int(last.winterRequirement.rounded())), "
+            + "Stores from \(first.edibleEnergy.asWeight) to "
+            + "\(last.edibleEnergy.asWeight), lowest \(lowest.asWeight). "
+            + "The winter needs \(last.winterRequirement.asWeight), "
             + "so they are \(short ? "short of it" : "ahead of it")."
     }
 
@@ -290,13 +297,13 @@ private struct StoresChart: View {
             title: "Stores",
             symbolName: "drop.fill",
             caption: samples.last.map {
-                "\(Int($0.edibleEnergy.rounded())) of \(Int($0.winterRequirement.rounded())) units needed"
+                "\($0.edibleEnergy.asWeight) of the \($0.winterRequirement.asWeight) needed"
             },
             summary: summary,
             selected: selected,
             readout: {
-                "\(Int($0.edibleEnergy.rounded())) units stored, "
-                    + "\(Int($0.winterRequirement.rounded())) needed for the winter"
+                "\($0.edibleEnergy.asWeight) stored, "
+                    + "\($0.winterRequirement.asWeight) needed for the winter"
             }
         ) {
             Chart {
@@ -312,20 +319,20 @@ private struct StoresChart: View {
                     // an autumn, and neither on its own says anything.
                     AreaMark(
                         x: .value("Day", Double(sample.day)),
-                        y: .value("Units", sample.edibleEnergy)
+                        y: .value("Kilograms", ColonyScale.kilograms(sample.edibleEnergy))
                     )
                     .foregroundStyle(Theme.honey.opacity(0.35))
 
                     LineMark(
                         x: .value("Day", Double(sample.day)),
-                        y: .value("Units", sample.edibleEnergy),
+                        y: .value("Kilograms", ColonyScale.kilograms(sample.edibleEnergy)),
                         series: .value("Series", "Stores")
                     )
                     .foregroundStyle(by: .value("Series", "Stores"))
 
                     LineMark(
                         x: .value("Day", Double(sample.day)),
-                        y: .value("Units", sample.winterRequirement),
+                        y: .value("Kilograms", ColonyScale.kilograms(sample.winterRequirement)),
                         series: .value("Series", "Winter needs")
                     )
                     .foregroundStyle(by: .value("Series", "Winter needs"))
@@ -440,8 +447,8 @@ private struct IntakeChart: View {
         let total = samples.reduce(0) { $0 + $1.nectarIntake }
         let best = samples.map(\.nectarIntake).max() ?? 0
         let empty = samples.filter { $0.nectarIntake < 0.5 }.count
-        return "\(Int(total.rounded()).counted("unit")) over \(samples.count.counted("day")). "
-            + "The best day brought in \(Int(best.rounded())), "
+        return "\(total.asWeight) over \(samples.count.counted("day")). "
+            + "The best day brought in \(best.asWeight), "
             + "and \(empty.counted("day")) brought in nothing."
     }
 
@@ -449,10 +456,10 @@ private struct IntakeChart: View {
         ChartCard(
             title: "Nectar brought in",
             symbolName: "arrow.down.to.line",
-            caption: samples.last.map { "\(Int($0.nectarIntake.rounded())) units on the last full day" },
+            caption: samples.last.map { "\($0.nectarIntake.asWeight) on the last full day" },
             summary: summary,
             selected: selected,
-            readout: { "\(Int($0.nectarIntake.rounded())) units brought in" }
+            readout: { "\($0.nectarIntake.asWeight) brought in" }
         ) {
             Chart {
                 if let day = selected?.day {
@@ -487,7 +494,7 @@ private struct IntakeArea: ChartContent {
         ForEach(samples) { sample in
             AreaMark(
                 x: .value("Day", Double(sample.day)),
-                y: .value("Units", sample.nectarIntake)
+                y: .value("Kilograms", ColonyScale.kilograms(sample.nectarIntake))
             )
             .foregroundStyle(Theme.nectar.gradient)
         }
@@ -503,7 +510,7 @@ private struct IntakeBars: ChartContent {
         ForEach(samples) { sample in
             BarMark(
                 x: .value("Day", Double(sample.day)),
-                y: .value("Units", sample.nectarIntake)
+                y: .value("Kilograms", ColonyScale.kilograms(sample.nectarIntake))
             )
             .foregroundStyle(Theme.nectar)
         }

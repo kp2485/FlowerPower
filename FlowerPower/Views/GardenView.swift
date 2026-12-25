@@ -115,7 +115,7 @@ struct GardenView: View {
                     }
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Photograph", systemImage: "camera.fill", action: onPhotograph)
+                    PhotographButton(patches: snapshot.patches, action: onPhotograph)
                 }
             }
             .sensoryFeedback(.selection, trigger: opens)
@@ -175,7 +175,16 @@ struct GardenView: View {
                 // in about a month, so its season told the player to look for
                 // winter flowers in July — and contradicted the bloom prompt
                 // and the Field Guide, which both use this.
-                SeasonalAdviceCard(season: RealSeason.current(in: hemisphere))
+                WantedCard(
+                    season: RealSeason.current(in: hemisphere),
+                    patches: snapshot.patches,
+                    onOpen: { species in
+                        if let entry = FieldGuide(patches: snapshot.patches).entry(id: species.id) {
+                            route = .guideEntry(entry)
+                        }
+                    },
+                    onPhotograph: onPhotograph
+                )
 
                 Picker("Filter", selection: $filter) {
                     ForEach(Filter.allCases) { option in
@@ -262,50 +271,188 @@ struct GardenView: View {
     }
 }
 
-// MARK: - Seasonal advice
+// MARK: - Wanted
 
-/// Tells the player what is worth looking for right now. This is the single
-/// most useful thing the app can say to someone about to go outside.
-private struct SeasonalAdviceCard: View {
+/// The garden in a line, and what is worth going out for.
+///
+/// One card where there were two, and each flower named once. It used to
+/// list what was in season and then, underneath, list the keystones among
+/// them again in a sentence — the same three names twice on the first
+/// screen of the tab, above the photographs the tab is for.
+///
+/// The flowers are posters: tap one and the Field Guide opens at it, which
+/// is what somebody about to go and look for rosemary wants next. One the
+/// garden already has, and that has not gone over, is ticked off.
+private struct WantedCard: View {
 
     let season: Season
+    let patches: [PatchSummary]
+    let onOpen: (FlowerSpecies) -> Void
+    let onPhotograph: () -> Void
 
-    private var keystones: [FlowerSpecies] {
-        Array(FlowerCatalogue.keystones(for: season).prefix(3))
+    /// Keystones first, then whatever else is out, each once.
+    private var wanted: [FlowerSpecies] {
+        var seen: Set<String> = []
+        var found: [FlowerSpecies] = []
+        for species in FlowerCatalogue.keystones(for: season) + FlowerCatalogue.inBloom(during: season)
+        where seen.insert(species.id).inserted {
+            found.append(species)
+        }
+        return Array(found.prefix(6))
     }
 
-    private var best: [FlowerSpecies] {
-        Array(FlowerCatalogue.inBloom(during: season).prefix(4))
+    private var keystoneIDs: Set<String> {
+        Set(FlowerCatalogue.keystones(for: season).map(\.id))
     }
+
+    /// Whether the garden has a living stand of it.
+    private func isInTheGarden(_ species: FlowerSpecies) -> Bool {
+        patches.contains { $0.taxon == species.taxon && !$0.hasFaded }
+    }
+
+    private var summary: GardenClock.Summary { GardenClock.summary(of: patches) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label("Worth finding in \(season.displayName.lowercased())", systemImage: Theme.symbol(for: season))
-                .font(.subheadline.weight(.semibold))
+        VStack(alignment: .leading, spacing: 12) {
+            // What the garden has, and what happens to it next.
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                PetalClock(petals: summary.isSpent ? 0 : GardenClock.petalCount)
+                    .frame(width: 18, height: 18)
+                    .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 3 }
+                    .accessibilityHidden(true)
+                Text(GardenClock.sentence(for: summary, now: .now))
+                    .font(.subheadline)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
 
-            if best.isEmpty {
+            if summary.isSpent {
+                Button(action: onPhotograph) {
+                    Label("Photograph a Flower", systemImage: "camera.fill")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(Theme.honey)
+            }
+
+            Divider()
+
+            Label(
+                "Out your way this \(season.displayName.lowercased())",
+                systemImage: Theme.symbol(for: season)
+            )
+            .font(.subheadline.weight(.semibold))
+
+            if wanted.isEmpty {
                 Text("Almost nothing flowers outside now. Your bees are living on what they stored.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else {
-                Text(best.map(\.commonName).formatted(.list(type: .and)))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        ForEach(wanted, id: \.id) { species in
+                            poster(for: species)
+                        }
+                    }
+                    // Room for the shadowless edge of the last one to show
+                    // there is more to the right.
+                    .padding(.trailing, 24)
+                }
+                .scrollIndicators(.hidden)
+                .scrollClipDisabled()
 
-            if !keystones.isEmpty {
-                Label(
-                    "\(keystones.map(\.commonName).formatted(.list(type: .and))) — these bloom when little else does, and are worth far more than their yield suggests.",
-                    systemImage: "star.fill"
-                )
-                .font(.caption2)
-                .foregroundStyle(Theme.honey)
-                .fixedSize(horizontal: false, vertical: true)
+                if wanted.contains(where: { keystoneIDs.contains($0.id) }) {
+                    Label(
+                        "Flowers when little else does, and is worth far more than its yield suggests.",
+                        systemImage: "star.fill"
+                    )
+                    .font(.caption2)
+                    .foregroundStyle(Theme.honey)
+                    .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
+    }
+
+    private func poster(for species: FlowerSpecies) -> some View {
+        let found = isInTheGarden(species)
+        let keystone = keystoneIDs.contains(species.id)
+        return Button {
+            onOpen(species)
+        } label: {
+            HStack(spacing: 5) {
+                if found {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(Theme.healthy)
+                } else if keystone {
+                    Image(systemName: "star.fill")
+                        .foregroundStyle(Theme.honey)
+                }
+                Text(species.commonName)
+                    .strikethrough(found, color: .secondary)
+                    .foregroundStyle(found ? .secondary : .primary)
+            }
+            .font(.footnote.weight(.medium))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(.quaternary.opacity(found ? 0.4 : 0.8), in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(species.commonName)
+        .accessibilityValue(
+            found ? "In your garden" : keystone ? "A keystone, worth finding" : "Out now"
+        )
+        .accessibilityHint("Opens its page in the Field Guide")
+    }
+}
+
+// MARK: - The petal clock
+
+/// A flower that loses a petal for every fifth of its life that has gone.
+///
+/// What a photograph has left, drawn as the thing it is. Five petals on the
+/// day it was taken; one hanging on at the end; a bare centre once the stand
+/// has gone over. Where each fallen petal was is left as a faint outline, so
+/// a flower with two is read as "two of five" and not as a different flower.
+struct PetalClock: View {
+
+    /// How many are left, of `GardenClock.petalCount`.
+    let petals: Int
+    var tint: Color = Theme.pollen
+
+    var body: some View {
+        Canvas { context, size in
+            let side = min(size.width, size.height)
+            let centre = CGPoint(x: size.width / 2, y: size.height / 2)
+            let count = GardenClock.petalCount
+            let petal = CGRect(
+                x: -side * 0.15, y: -side * 0.49, width: side * 0.30, height: side * 0.40
+            )
+
+            for index in 0..<count {
+                var layer = context
+                layer.translateBy(x: centre.x, y: centre.y)
+                layer.rotate(by: .degrees(Double(index) * 360 / Double(count)))
+                let path = Path(ellipseIn: petal)
+                // They fall clockwise from the top, so the last one left is
+                // the one a clock's hand would reach last.
+                if index >= count - petals {
+                    layer.fill(path, with: .color(tint))
+                } else {
+                    layer.stroke(path, with: .color(tint.opacity(0.35)), lineWidth: max(0.5, side * 0.04))
+                }
+            }
+
+            let heart = side * 0.13
+            context.fill(
+                Path(ellipseIn: CGRect(
+                    x: centre.x - heart, y: centre.y - heart, width: heart * 2, height: heart * 2
+                )),
+                with: .color(petals > 0 ? Theme.nectar : tint.opacity(0.45))
+            )
+        }
+        .accessibilityHidden(true)
     }
 }
 
@@ -332,15 +479,26 @@ private struct FlowerThumbnail: View {
                     }
                 }
                 .overlay(alignment: .bottomLeading) {
-                    if patch.hasFaded || !patch.isInBloom {
-                        Text(patch.hasFaded ? "Gone over" : "Out of season")
-                            .font(.caption2.weight(.medium))
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 2)
-                            .background(.ultraThinMaterial, in: Capsule())
-                            .padding(4)
+                    // How long it has, in the player's days, and a flower
+                    // that has lost that share of its petals. On every tile
+                    // and not only the ones in trouble: "five days" on a
+                    // photograph taken this morning is the thing the game
+                    // most needs somebody to know.
+                    if !clockText.isEmpty {
+                        HStack(spacing: 4) {
+                            PetalClock(petals: GardenClock.petals(for: patch))
+                                .frame(width: 13, height: 13)
+                            Text(clockText)
+                                .font(.caption2.weight(.medium))
+                        }
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 3)
+                        .background(.ultraThinMaterial, in: Capsule())
+                        .padding(4)
+                        .opacity(patch.hasFaded ? 0.85 : 1)
                     }
                 }
+                .saturation(patch.hasFaded ? 0.25 : 1)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(patch.speciesName)
@@ -358,7 +516,20 @@ private struct FlowerThumbnail: View {
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(spokenName)
-        .accessibilityValue(patch.hasFaded ? "Gone over" : "\(Int((patch.remainingFraction * 100).rounded())) percent forage left")
+        .accessibilityValue(
+            patch.hasFaded
+                ? "Gone over"
+                : "\(GardenClock.line(for: patch, now: .now)). "
+                    + "\(Int((patch.remainingFraction * 100).rounded())) percent forage left"
+        )
+    }
+
+    /// The pill's words: how long is left, or that it is out of season, or
+    /// that it has gone. Nothing for a stand that never fades and is out.
+    private var clockText: String {
+        if patch.hasFaded { return "Gone over" }
+        if !patch.isInBloom { return "Out of season" }
+        return GardenClock.badge(for: patch, now: .now)
     }
 
     /// The star and the "out of season" pill are the two things a tile says
@@ -421,7 +592,7 @@ private struct FlowerPreview: View {
         var parts: [String] = [patch.hasFaded ? "Gone over" : patch.isInBloom ? "In bloom" : "Out of season"]
         parts.append("\(patch.hasFaded ? 0 : Int((patch.remainingFraction * 100).rounded()))% forage left")
         if patch.foragersWorkingIt > 0 {
-            parts.append("\(patch.foragersWorkingIt) bees on it")
+            parts.append("\(patch.foragersWorkingIt.scaled("bees")) on it")
         }
         if !patch.isIdentified { parts.append("not yet named") }
         return parts
@@ -644,7 +815,7 @@ private struct GlanceRow: View {
                 symbolName: "drop.fill"
             )
             Figure(
-                value: "\(patch.foragersWorkingIt)",
+                value: patch.foragersWorkingIt.asBees,
                 label: "Bees on it",
                 tint: Theme.worker,
                 symbolName: "circle.hexagongrid.fill"
@@ -779,14 +950,11 @@ private struct PatchStateCard: View {
             let metres = Int(Double(HexCoordinate.origin.distance(to: cell)) * HexCoordinate.cellMetres)
             parts.append("\(metres) m from the nest")
         }
-        if patch.hasFaded {
-            parts.append("gone over")
-        } else if patch.vigour < 0.5 {
-            // Past its best by half. `isFading` is true from the first day
-            // after its peak, which is every flower but a new one.
-            parts.append("going over")
-        }
+        if patch.hasFaded { parts.append("gone over") }
         if !patch.isInBloom { parts.append("not in bloom") }
+        if !patch.hasFaded, GardenClock.phase(of: patch) != .lasting {
+            parts.append(GardenClock.line(for: patch, now: .now).lowercased())
+        }
         return parts.isEmpty ? "Distance, foragers and how long it will last" : parts.joined(separator: ", ").capitalisingFirst
     }
 
@@ -800,7 +968,7 @@ private struct PatchStateCard: View {
                 symbolName: "drop.fill"
             )
 
-            LabeledContent("Bees working it", value: "\(patch.foragersWorkingIt)")
+            LabeledContent("Bees working it", value: patch.foragersWorkingIt.asBees)
                 .font(.subheadline)
 
             // Where it stands. Distance was taken off this screen the day
@@ -829,7 +997,21 @@ private struct PatchStateCard: View {
                     .font(.caption)
                     .foregroundStyle(Theme.caution)
                     .fixedSize(horizontal: false, vertical: true)
-            } else if !patch.isInBloom {
+            } else if GardenClock.phase(of: patch) != .lasting {
+                // The same flower as on its tile, and the same clock: the
+                // player's days, not the hive's.
+                HStack(spacing: 8) {
+                    PetalClock(petals: GardenClock.petals(for: patch))
+                        .frame(width: 18, height: 18)
+                    Text(GardenClock.line(for: patch, now: .now) + ".")
+                        .font(.caption)
+                        .foregroundStyle(patch.isFading ? Theme.caution : .secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityElement(children: .combine)
+            }
+
+            if !patch.hasFaded, !patch.isInBloom {
                 Label("Not in bloom this season", systemImage: "calendar.badge.exclamationmark")
                     .font(.caption)
                     .foregroundStyle(Theme.caution)

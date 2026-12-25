@@ -168,7 +168,7 @@ struct SwarmDecisionCard: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Open the Nest Up").font(.subheadline.weight(.semibold))
-                            Text("\(snapshot.combOnOffer.counted("cell")) of drawn comb, paid for in the honey it takes to make the wax. Room they can use today rather than room they cannot afford to fill.")
+                            Text("\(snapshot.combOnOffer.scaled("cells")) of drawn comb, paid for in the honey it takes to make the wax. Room they can use today rather than room they cannot afford to fill.")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -270,7 +270,7 @@ struct DepartedSwarmCard: View {
                     .font(.headline)
             }
 
-            Text("\(swarm.queenTitle) has gone with \(swarm.beeCount.counted("bee")) and \(Int(swarm.honeyCarried.rounded())) units of honey in their crops. The colony that stays rests on a virgin queen. You can stay with it, or go with the swarm to a cavity on the map. The garden stays where it is planted, and whichever you leave carries on without you.")
+            Text("\(swarm.queenTitle) has gone with \(swarm.beeCount.scaled("bees")) and \(swarm.honeyCarried.asWeight) of honey in their crops. The colony that stays rests on a virgin queen. You can stay with it, or go with the swarm to a cavity on the map. The garden stays where it is planted, and whichever you leave carries on without you.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -487,14 +487,14 @@ struct HoneyDecisionCard: View {
                     .accessibilityHidden(true)
                 Text("The colony's surplus").font(.headline)
                 Spacer()
-                Text("\(Int(snapshot.honeyTaken.rounded())) taken so far")
+                Text("\(snapshot.honeyTaken.rounded().asWeight) taken so far")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
                     .minimumScaleFactor(0.7)
             }
             .accessibilityElement(children: .combine)
 
-            Text("What the bees have put away beyond what they need for winter. Every unit taken is a unit they do not have if the spring is late — the cap is what they can spare, and it moves with the season.")
+            Text("What the bees have put away beyond what they need for winter. Every jar taken is a jar they do not have if the spring is late — the cap is what they can spare, and it moves with the season.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -507,9 +507,11 @@ struct HoneyDecisionCard: View {
                 Slider(value: $amount, in: 0...snapshot.harvestableHoney, step: 1)
                     .tint(Theme.honey)
                     .accessibilityLabel("Honey to take")
-                    .accessibilityValue("\(Int(amount)) of \(Int(snapshot.harvestableHoney).counted("unit"))")
+                    // The slider still moves in the engine's units, a unit a
+                    // step; what is said is the weight (`ColonyScale`).
+                    .accessibilityValue("\(amount.asWeight) of \(snapshot.harvestableHoney.rounded(.down).asWeight)")
                 HStack {
-                    Text("\(Int(amount)) of \(Int(snapshot.harvestableHoney).counted("unit"))")
+                    Text("\(amount.asWeight) of \(snapshot.harvestableHoney.rounded(.down).asWeight)")
                         .font(.caption.monospacedDigit())
                         .minimumScaleFactor(0.7)
                     Spacer()
@@ -528,7 +530,7 @@ struct HoneyDecisionCard: View {
         .card()
         .sensoryFeedback(.success, trigger: harvests)
         // The cap moves with the season, and a slider left past it read
-        // "30 of 12 units".
+        // "1.2 kg of 480 g".
         .onChange(of: snapshot.harvestableHoney) { _, cap in
             amount = min(amount, cap.rounded(.down))
         }
@@ -560,14 +562,14 @@ struct FeedDecisionCard: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("They are short for winter").font(.headline)
-                    // Up, so a colony a fraction short is not "0 units short".
-                    Text("\(Int(snapshot.storesShortfall.rounded(.up)).counted("unit")) short")
+                    // Up, so a colony a fraction short is not "0 kg short".
+                    Text("\(snapshot.storesShortfall.rounded(.up).asWeight) short")
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
                         .minimumScaleFactor(0.7)
                 }
                 Spacer()
-                Text("\(Int(snapshot.honeyTaken.rounded())) banked")
+                Text("\(snapshot.honeyTaken.rounded().asWeight) banked")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
                     .minimumScaleFactor(0.7)
@@ -581,7 +583,7 @@ struct FeedDecisionCard: View {
 
             if snapshot.feedOnOffer < 1 {
                 Text(snapshot.honeyTaken < 1
-                     ? "There is less than a unit of it left to give."
+                     ? "There is next to none of it left to give."
                      : "There is no room in the comb for any of it.")
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(.secondary)
@@ -589,9 +591,9 @@ struct FeedDecisionCard: View {
                 Slider(value: $amount, in: 0...snapshot.feedOnOffer, step: 1)
                     .tint(Theme.honey)
                     .accessibilityLabel("Honey to give back")
-                    .accessibilityValue("\(Int(amount)) of \(Int(snapshot.feedOnOffer).counted("unit"))")
+                    .accessibilityValue("\(amount.asWeight) of \(snapshot.feedOnOffer.rounded(.down).asWeight)")
                 HStack {
-                    Text("\(Int(amount)) of \(Int(snapshot.feedOnOffer).counted("unit"))")
+                    Text("\(amount.asWeight) of \(snapshot.feedOnOffer.rounded(.down).asWeight)")
                         .font(.caption.monospacedDigit())
                         .minimumScaleFactor(0.7)
                     Spacer()

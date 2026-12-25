@@ -26,7 +26,16 @@ swarm, and moving house, had killed every colony that ever did either. See
 the map throws a swarm of its own and the player can go with it, which is the
 way back to one they left; a swarm somebody sent turned out to have been dying
 of old age in its third week; and two parishes within reach of each other no
-longer share a name. See "going back" below.
+longer share a name. See "going back" below. Then the app was walked as a
+player would walk it, the same evening, and nine things that walk found were
+put right: the garden's clock is told in the player's days and drawn on every
+photograph, a problem leads to its remedy, the wait on coming back says how
+far it has got, and the two calendars the game runs on are said side by side
+for the first time. See "a walk through it" below. Last, the colony is told at
+its real size — one bee of the engine's is sixty, a unit of stores is forty
+grams, and both are derived and tested — and the waggle dance can be watched
+and read on the Nest tab, pointing at the real stand on the map. See "the
+colony at its real size" below.
 
 ---
 
@@ -36,7 +45,7 @@ longer share a name. See "going back" below.
 
 | Layer | State |
 |---|---|
-| `FlowerPowerCore` engine | 248 XCTest + 246 Swift Testing, 0 failures (2026-09-12); on macOS, 248 XCTest + 282 Swift Testing, 0 failures (Swift 6.3, 2026-09-14; again under Swift 6.4, 2026-09-15 — which reports the two XCTest bundles separately, 172 + 76); 240 XCTest + 282 Swift Testing, 0 failures (2026-09-15, after geography was removed), with `beesim` byte-identical across that change; 572 in total, 0 failures (2026-09-15, after the world's Phase 1 — 522 → 572), with `beesim` byte-identical across that change too when the world is off; 615 in total, 0 failures (2026-09-16, after the world's Phase 2 — 244 XCTest + 371 Swift Testing, with `CountryTests` and `ScoutingTests` new). Phase 2 is *not* byte-identical with the world off: two of its three foraging corrections change the colony, and what they cost is in the ledger below. 245 XCTest + 489 Swift Testing, 0 failures on Windows (2026-09-24, after the honey-bound corrections, with `HoneyBoundTests` new); 245 XCTest + 629 Swift Testing, 0 failures on macOS (2026-12-24, after the world's Phase 3, with `ColonisingTests` and `ColonisingStoreTests` new and a moved map with a colony on it added to the save-compatibility fixture); byte-identical with the world off; 245 XCTest + 652 Swift Testing, 0 failures on macOS (2026-12-24, after wild swarms, with `WildSwarmTests` new and a hanging swarm added to the save-compatibility fixture); byte-identical with the world off and with it on |
+| `FlowerPowerCore` engine | 248 XCTest + 246 Swift Testing, 0 failures (2026-09-12); on macOS, 248 XCTest + 282 Swift Testing, 0 failures (Swift 6.3, 2026-09-14; again under Swift 6.4, 2026-09-15 — which reports the two XCTest bundles separately, 172 + 76); 240 XCTest + 282 Swift Testing, 0 failures (2026-09-15, after geography was removed), with `beesim` byte-identical across that change; 572 in total, 0 failures (2026-09-15, after the world's Phase 1 — 522 → 572), with `beesim` byte-identical across that change too when the world is off; 615 in total, 0 failures (2026-09-16, after the world's Phase 2 — 244 XCTest + 371 Swift Testing, with `CountryTests` and `ScoutingTests` new). Phase 2 is *not* byte-identical with the world off: two of its three foraging corrections change the colony, and what they cost is in the ledger below. 245 XCTest + 489 Swift Testing, 0 failures on Windows (2026-09-24, after the honey-bound corrections, with `HoneyBoundTests` new); 245 XCTest + 629 Swift Testing, 0 failures on macOS (2026-12-24, after the world's Phase 3, with `ColonisingTests` and `ColonisingStoreTests` new and a moved map with a colony on it added to the save-compatibility fixture); byte-identical with the world off; 245 XCTest + 652 Swift Testing, 0 failures on macOS (2026-12-24, after wild swarms, with `WildSwarmTests` new and a hanging swarm added to the save-compatibility fixture); byte-identical with the world off and with it on; 245 XCTest + 675 Swift Testing, 0 failures on macOS (2026-12-24, after the walk-through, with `GardenClockTests`, `CatchUpProgressTests`, `AwayStoryTests` and `TwoClocksTests` new); `beesim` byte-identical to the morning's binary, world off and on; 245 XCTest + 695 Swift Testing, 0 failures on macOS (2026-12-24, after the real scale and the dance, with `ColonyScaleTests` and `WaggleDanceTests` new); `beesim` byte-identical again, world off, traced and world on |
 | Xcode targets | All four compile, and the test targets (Xcode 26.5, 2026-09-14; Xcode 27 against the iOS 27 SDK, 2026-09-15, one warning left — see "Xcode 27"). 10 unit tests and 5 UI test runs pass on an iOS 27 simulator. Four tabs since 2026-09-15: Colony, Nest, World, Garden |
 | Swift 6 language mode | Builds clean, complete concurrency checking |
 | Determinism | Byte-identical across processes; three runs diffed |
@@ -1653,6 +1662,208 @@ the same each time as the table merged that morning:
 - **The row for it is a fourth kind of banner on a page that already ran
   under the tab bar with two.**
 
+### 2026-12-24 — a walk through it (nine things, and what was done about each)
+
+On the branch `ux-pass`. The app was walked in the iPhone 17 simulator the way
+somebody new would walk it, each screen read against the code behind it, and
+nine things came out. Nothing in the engine's behaviour changed: `beesim`
+world off and world on are byte-identical to the morning's build. No save
+format moved; the new fields on a snapshot are optional and an old one decodes.
+
+1. **The garden's clock was the hive's.** A photograph is fresh for
+   `patchFreshDays` 60 and gone by `patchFadeDays` 120, which are hive days;
+   every screen said "about two months" and a player reads that as months.
+   It is five days of theirs at its best and gone in fifteen. `PatchSummary`
+   now carries `bestUntil`, `goneBy` and `lifeLeft`, walked from the clock so
+   winter's faster days are counted; `GardenClock` (FlowerPowerGame) turns
+   them into words — "At its best for 3 days more", "Fading. Gone in 5
+   hours" — and into petals. Every photograph in the Garden wears a
+   five-petalled flower that drops a petal as it goes, with the days left
+   beside it. Onboarding, the Garden tip and the Forage page quote the same
+   rule from the same function, so they cannot drift from the constants.
+   **No notification was added**, on purpose: see "the first week on a
+   phone". The garden says it when it is opened and nothing says it before.
+2. **A problem did not lead anywhere.** "Winter Stores Short" was a line of
+   text. Each alert is now a button that ends in what to do about it —
+   "Find Them Flowers", "See the Queen", "See the Entrance" — and goes to
+   that page (`DashboardSummary.remedy(for:)`, exhaustive over the alert
+   kinds). The away report now says what the colony is still asking, by
+   name, above the figures, with a button that closes onto the Colony tab.
+3. **Coming back looked like a hang.** The message sat in a transparent card
+   over the tiles and nothing moved. `Simulation.advance(to:progress:)` says
+   how far it has got at the turn of each hive day, and the card is opaque,
+   dims what is behind it, names the season the bees are in at that moment,
+   and fills a row of comb. A catch-up with the callback is the catch-up
+   without it; `CatchUpProgressTests` holds that. The launch screen is the
+   page's colour instead of white.
+4. **The camera was a small icon the weight of Settings.** It is the one
+   verb the game has. It is a filled honey button now, on Colony and Garden,
+   and it breathes when the garden is empty or all gone over.
+5. **The away report was a ledger.** It opens with a paragraph —
+   `AwayStory`, at most four sentences, the gravest first, an ending alone —
+   then how the colony is now. The group tallies no longer centre their
+   first line. Raids are grouped by how the raider comes, said in words
+   ("Came at the entrance", "Lay in wait among the flowers"), instead of
+   twelve lines behind three unexplained glyphs.
+6. **Numbers with nothing to measure them by.** A mite load says how heavy
+   it is ("Varroa Mites, a light load"), in the bands the tile's colour
+   uses. Honey says "none to spare yet" or "more than winter needs". The
+   Stores page says what a unit is: about a day's food for seventy bees,
+   worked out from `honeyPerAdult`. And the season in the Colony header
+   opens a small card with both seasons side by side — "Summer in the hive,
+   winter where you are" — and the sentences that explain why
+   (`TwoClocks`). The charts say "in the hive" after "two months".
+7. **The map had no key.** There is one behind a key in the toolbar: eleven
+   marks, each drawn by the lines the map draws it with, beside what it
+   means. The parish's name left the navigation title, where "the
+   Almshouses at Chilcote" was cut short, for the head of the card under
+   it, where it can run to two lines.
+8. **The Colony tab under the tab bar** — item 21. One decision is a banner;
+   two, with nothing else asking, are two banners; more than that are a deck
+   that is flicked through sideways, each card numbered "1 of 3", with the
+   next one showing at the edge. At the accessibility sizes they stack, as
+   before, because the page scrolls there anyway.
+9. **Half the Garden's first screen was two cards naming the same flowers.**
+   One card now: how the garden is doing in a sentence, then what is out
+   this season as a row of chips that open the Field Guide, with a tick on
+   the ones already growing.
+
+**What is not known.**
+
+- **Walked in a simulator, not on a phone.** Every screen above was seen at
+  the ordinary text size, and the report and Colony again in dark mode at a
+  larger one. The breathing camera, the petals and the comb filling are
+  animations and were judged from stills.
+- **The catch-up card was watched over a year's absence**, which takes about
+  ten seconds in a debug build. What a release build on a phone makes of it
+  — whether a fortnight's wait is long enough to read the card at all — has
+  not been seen.
+- **The launch screen stays up three or four seconds** in the simulator
+  before the first frame, the same as before; it is grey now instead of
+  white. Whether that is the debug build or the app has not been measured
+  on a phone.
+- **A catch-up past the ceiling says the days it lived, not the days it
+  skipped.** The simulator's save was 576 hive days behind; 365 were
+  simulated and the clock jumped the rest, as it always has. The card and
+  the report both say 365. Nothing says the remainder was skipped.
+- **First-run onboarding, the camera flow, the watch, the widgets and the
+  notifications were not walked**, here or in the walk that found the nine.
+
+### 2026-12-24 — the colony at its real size, and a dance that can be read
+
+On the branch `ux-pass`, on top of the walk-through. Kyle's brief the same
+evening: "the coolest, most accurate bee sim ever". Two things were built
+towards it. Neither changes the engine: no constant moved, no system was
+touched, and `beesim` prints what it printed this morning. Both are in how the
+colony is *told*.
+
+**1. Real numbers.** The engine follows a few hundred bees and the app said
+so: "366 bees", "120 units of honey". A colony is tens of thousands and a
+beekeeper weighs honey in kilograms, and nothing on any screen said the
+game's bee stood for more than herself. `ColonyScale` (Presentation) is the
+one place the two factors live:
+
+- **One simulated bee is sixty.** `maxEggsPerDay` is 26, and a queen at her
+  peak lays about 1,500 a day; 1,500 / 26 is 58, and sixty is the round
+  figure. It puts a 400-adult colony at 24,000 and the largest the comb
+  allows inside the 60,000 a strong colony reaches.
+- **One unit of stores is 40 g.** Not chosen: derived. A bee at rest eats
+  about ten milligrams of honey a day; the engine's bee eats
+  `honeyPerAdult` × 24 ticks = 0.0144 units, and she is sixty bees, so a
+  unit is 60 × 10 mg / 0.0144 = 41.7 g. `derivedGramsPerUnit` does that sum
+  from the config and a test holds the 40 within ten per cent of it, so that
+  a change to the engine's appetite fails a test instead of quietly making
+  every weight on screen wrong. At 40 g a 380-adult cluster's winter need
+  comes out near 42 kg, at the top of the 18–45 kg beekeepers quote.
+
+Scaled: bees, brood, eggs, deaths, foragers on a patch, cells of comb, and
+every amount of stores, on the phone, the watch, the widgets, the Live
+Activity, notifications, the almanac, the report and VoiceOver. From a
+thousand up a count is rounded to the hundred ("13,800"), because sixty times
+anything claims a precision nobody has. **Not** scaled: queens, queen cells,
+swarms, raids, predators, days, patches, percentages, temperatures,
+distances, the drones a queen mated with, garden cells on the map, and
+everything `beesim` prints. Milestone thresholds are the same bees; their
+names are the real figures ("Six Thousand Bees"). The Population and Stores
+pages each say, in a sentence, that the model is one bee to sixty.
+
+The Colony tile "Population" is now "Bees": "12,100" beside "Population" no
+longer fits half a screen at the ordinary text size, and the heading over it
+already says "The Bees". The figure takes priority over the word in a small
+tile for the same reason. The decision deck no longer stretches into spare
+height (it had been taking a third of the screen since the cards were made
+equal in height, and pushed the overview into its compact arrangement).
+
+**2. The waggle dance.** The engine has always recruited foragers by what
+`SimulationConfig` calls the dance, and every patch stands in a cell of the
+hex map. `DanceFloor` (Game) turns that into the dances themselves, one for
+each patch with foragers on it, and invents nothing:
+
+- **Bearing** from the patch's cell, in the same plane `HexCoordinate`
+  measures in. **Distance** is the patch's own.
+- **The angle on the comb** is the bearing less the sun's azimuth, from
+  straight up — von Frisch's rule.
+- **The waggle lasts** 95.91 ms + 1.88 ms a metre (Srinivasan et al., Science
+  2000, as given in arXiv:2408.11520): half a second for the garden's 200 m,
+  2.7 s for a stand 1.4 km off.
+- **Nobody dances** at night or when the weather grounds them, and the card
+  says which.
+
+`DanceFloorPage` (pushed from a card on Nest, which shows the dancer small)
+draws her on the comb at her own speed, waggling at 13 Hz, with four
+followers; beside it a compass with the nest, the sun and the flowers. One
+purple arc is in both pictures — from straight up to her run on the comb,
+from the sun to the flowers on the ground — and that arc is the code. Three
+numbered sentences read it out, a button goes to the World map, and a "How we
+know" card names von Frisch, the calibration and what is rounded off. Checked
+against the map in the simulator: Phacelia danced at 338° and 1.4 km stands
+at 337° and about 1.35 km from the nest on the World tab, measured in pixels.
+With Reduce Motion on she stands still on her run and the diagram is the
+same.
+
+**Checked.** `swift test`: 245 XCTest + 695 Swift Testing, 0 failures. The
+app's 24 unit tests pass and the watch app builds. `beesim` in release against
+the morning's binary: 100 colonies world off, a 720-day trace of seed 7, and
+200 colonies world on, each byte-identical. One UI test
+(`testTheTabsAreColonyNestGardenAndCaptureAsksForNoLocation`) failed once in
+the full run and passed re-run alone; the first run launched a save a year
+behind while `beesim` had the machine, and the likeliest cause is the catch-up
+outlasting the test's ten-second wait for the tab bar. That is a guess.
+
+**Where the game compresses, said plainly.**
+
+- **The sun is a sundial's**: east at six, due south at noon (north in the
+  southern hemisphere, from the setting the bloom calendar already uses),
+  fifteen degrees an hour. The true azimuth needs latitude and the date, and
+  the app has no location on purpose. The page says so.
+- **One calibration among several.** Waggle time for a given distance differs
+  between populations of bees (Kohl & Rutschmann, PeerJ 2021). The page says
+  so.
+- **Only honey's weight is derived.** Pollen, water, propolis, bee bread and
+  royal jelly are shown at the same 40 g a unit, which is a convention and
+  not a measurement: "100 g of royal jelly" and "1.6 kg of water" are more
+  than a real nest of that size holds. Giving each its own factor, or not
+  weighing them at all, is a decision not yet taken.
+- **A summer colony here is small.** The simulator's colony on day 107 is
+  6,100 adults; a real one at midsummer is 30,000 to 60,000. The scale is
+  honest about what the engine holds, and what it holds is a small colony.
+  Making it bigger is a balance change and wants `beesim`.
+- **Counts move sixty at a time**, and the Population page says why.
+- **Old almanac lines keep their old wording.** A line written into a save
+  before today says "120 units"; new ones are weighed.
+
+**What is not known.**
+
+- **Seen in a simulator only**, at the ordinary text size, and the dance
+  again in dark mode. The dance's motion was judged from stills a few
+  seconds apart.
+- **Not looked at with the new numbers:** the watch, the widgets, the Live
+  Activity, the History charts, the honey and feed cards, the Nest detail
+  page, and any screen at the larger text sizes. They build.
+- **The three `Localizable.xcstrings` catalogues** still hold the old
+  extracted English keys. Stale, and harmless until there is a second
+  language.
+
 ## 3. What is next
 
 ### Immediately, and only on a Mac
@@ -1771,10 +1982,9 @@ started here.
     later of two that would have takes its second word from a second list.
     Section 2 under "going back".
 
-21. **The Colony tab with three or four decisions open.** Each is a banner
-    and the overview below them runs under the tab bar from the second one
-    on. A swarm from the map is the seventh kind. The overview was built to
-    fit one screen with none.
+21. **~~The Colony tab with three or four decisions open.~~ Done on
+    2026-12-24**: past what the page has room for, the decisions are a deck
+    flicked through sideways. Section 2 under "a walk through it".
 
 ### Done since
 

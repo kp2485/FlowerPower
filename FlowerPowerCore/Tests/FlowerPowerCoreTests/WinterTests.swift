@@ -125,8 +125,10 @@ struct WinterTests {
 
         // Bound rather than written inline: `contains(where:)` is `rethrows`,
         // and `#expect` will not expand a trailing closure on one.
-        let saysThePeak = review.notes.contains { $0.contains("400") }
-        let saysWhatWasTaken = review.notes.contains { $0.contains("30") }
+        // By weight, as stores are said everywhere: 400 units are 16 kg and
+        // 30 are 1.2 kg (`ColonyScale`).
+        let saysThePeak = review.notes.contains { $0.contains("16 kg") }
+        let saysWhatWasTaken = review.notes.contains { $0.contains("1.2 kg") }
         let saysTheRaids = review.notes.contains {
             $0.contains("2 raids") && $0.contains("1 driven off")
         }

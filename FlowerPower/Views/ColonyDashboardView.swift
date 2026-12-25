@@ -189,10 +189,8 @@ struct ColonyDashboardView: View {
                     SettingsButton()
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    Button(action: onPhotograph) {
-                        Label("Photograph a Flower", systemImage: "camera.fill")
-                    }
-                    .popoverTip(AppTips.photograph)
+                    PhotographButton(patches: snapshot.patches, action: onPhotograph)
+                        .popoverTip(AppTips.photograph)
                 }
             }
         }
@@ -211,14 +209,20 @@ extension ColonyDashboardView {
 
             // Decisions first, and first by a clear margin: everything below
             // this is a thing to know, and these are the only things to do.
-            DecisionRows(snapshot: snapshot, open: $openDecision)
+            DecisionRows(
+                snapshot: snapshot,
+                sharesThePage: !summary.attention.isEmpty,
+                open: $openDecision
+            )
 
             if !summary.attention.isEmpty {
                 AttentionRow(
                     attention: summary.attention,
                     alerts: snapshot.alerts,
                     isExpanded: $showingAlerts
-                )
+                ) { page in
+                    path.append(page)
+                }
             }
 
             sectionColumns
@@ -523,6 +527,10 @@ private struct OverviewLine: View {
                                 .accessibilityHidden(true)
                         }
                     }
+                    // The number first. At the colony's real scale it is
+                    // "12,100" and not "184", and given the choice the row
+                    // cut the figure to "12,1…" and kept the word whole.
+                    .layoutPriority(1)
                 }
 
                 if density.showsCaption {
@@ -671,7 +679,7 @@ private struct NestPeek: View {
             )
             ReadingView(
                 symbol: "hexagon.fill",
-                value: "\(nest.freeCells)",
+                value: nest.freeCells.asBees,
                 label: "Free cells",
                 tint: Theme.comb
             )
@@ -716,24 +724,75 @@ enum DecisionKind: String, Identifiable, Hashable {
 private struct DecisionRows: View {
 
     let snapshot: ColonySnapshot
+    /// Whether the attention row is on the page as well, taking a row's
+    /// worth of it.
+    var sharesThePage = false
     @Binding var open: DecisionKind?
 
-    /// Six rows, each of which may be absent. Every one is a property of its
-    /// own with its type written out, so the body is six plain expressions:
-    /// six `if`s in one builder, two of them binding and one of them with a
-    /// comma condition, is the shape that makes the type checker give up.
-    /// `Optional` is a `View` when what it wraps is, and draws nothing when
-    /// it is nil.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// Seven rows, each of which may be absent, most urgent first. Every one
+    /// is a property of its own with its type written out: seven `if`s in
+    /// one builder, two of them binding and one with a comma condition, is
+    /// the shape that makes the type checker give up.
+    private var rows: [DecisionRow] {
+        let all: [DecisionRow?] = [
+            threatRow, swarmRow, departedRow, wildSwarmRow, entranceRow, feedRow, scoutRow
+        ]
+        return all.compactMap { $0 }
+    }
+
+    /// How many banners the page has room for above the overview, before
+    /// the overview stops fitting the screen it was built to fit.
+    private var room: Int { sharesThePage ? 1 : 2 }
+
     var body: some View {
-        VStack(spacing: 8) {
-            threatRow
-            swarmRow
-            departedRow
-            wildSwarmRow
-            entranceRow
-            feedRow
-            scoutRow
+        let rows = self.rows
+        // At the accessibility sizes the page scrolls whatever is done, and
+        // a card half off the side of a screen is no help to anyone there.
+        if rows.count <= room || dynamicTypeSize.isAccessibilitySize {
+            VStack(spacing: 8) {
+                ForEach(rows, id: \.kind) { $0 }
+            }
+        } else {
+            deck(of: rows)
         }
+    }
+
+    /// More questions than there is room for, as a hand of cards.
+    ///
+    /// Three banners and the attention row pushed the overview off the
+    /// bottom of the screen, on the one occasion a player most wants all of
+    /// it. So past what fits they are dealt side by side: the first is in
+    /// front, the edge of the next shows at the right to say there is one,
+    /// and each says which of how many it is. Flick through them; the page
+    /// under them stays where it was.
+    private func deck(of rows: [DecisionRow]) -> some View {
+        ScrollView(.horizontal) {
+            // All of a height: the tallest card's, so that a two-line title
+            // further along does not leave a gap under the one in front.
+            HStack(spacing: 8) {
+                ForEach(Array(rows.enumerated()), id: \.element.kind) { index, row in
+                    row.numbered(index + 1, of: rows.count)
+                        .containerRelativeFrame(.horizontal) { width, _ in
+                            max(0, width - 26)
+                        }
+                }
+            }
+            // Its own height and no more. The cards stretch to the tallest
+            // of them, and without this they stretched to whatever the page
+            // had spare instead: the deck took a third of the screen and
+            // squeezed the overview under it into its compact arrangement.
+            .fixedSize(horizontal: false, vertical: true)
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.viewAligned)
+        .scrollIndicators(.hidden)
+        // The next card's edge runs out into the page's margin instead of
+        // being cut off square inside it.
+        .scrollClipDisabled()
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("\(rows.count) decisions")
     }
 
     /// A colony on the map has thrown a swarm, and it can be gone with.
@@ -810,7 +869,7 @@ private struct DecisionRows: View {
         return DecisionRow(
             kind: .feed,
             title: "They are short for winter",
-            detail: "\(Int(snapshot.storesShortfall.rounded()).counted("unit")) short",
+            detail: "\(snapshot.storesShortfall.asWeight) short",
             symbolName: "takeoutbag.and.cup.and.straw.fill",
             tint: Theme.caution,
             open: $open
@@ -865,6 +924,15 @@ private struct DecisionRow: View {
     let tint: Color
     @Binding var open: DecisionKind?
 
+    /// "2 of 3", when it is one of a hand of them.
+    var place: String?
+
+    func numbered(_ index: Int, of count: Int) -> DecisionRow {
+        var copy = self
+        copy.place = "\(index) of \(count)"
+        return copy
+    }
+
     /// "stay, follow, or give it away" is one line at the ordinary sizes and
     /// "stay, follow, or give i…" at the accessibility ones; there it wraps.
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -894,6 +962,16 @@ private struct DecisionRow: View {
 
                 Spacer(minLength: 0)
 
+                if let place {
+                    Text(place)
+                        .font(.caption2.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(tint)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(tint.opacity(0.16), in: Capsule())
+                        .accessibilityHidden(true)
+                }
+
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.tertiary)
@@ -902,6 +980,7 @@ private struct DecisionRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 12)
             .padding(.horizontal, 14)
+            .frame(maxHeight: place == nil ? nil : .infinity)
             // A decision is not a card among cards. The tint behind it is what
             // makes it read as the one thing on the screen to be done.
             .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: Theme.cardCorner))
@@ -913,7 +992,7 @@ private struct DecisionRow: View {
         .buttonStyle(PressableTileStyle(pressedScale: 0.97))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(title)
-        .accessibilityValue(detail)
+        .accessibilityValue(place.map { "\(detail). Decision \($0)." } ?? detail)
         .accessibilityHint("Opens the decision")
     }
 }
@@ -1075,6 +1154,8 @@ private struct StatusHeader: View {
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 16))
     }
 
+    @State private var showingClocks = false
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             rowLayout {
@@ -1085,10 +1166,24 @@ private struct StatusHeader: View {
 
                 if !dynamicTypeSize.isAccessibilitySize { Spacer() }
 
-                Label(snapshot.season.displayName, systemImage: Theme.symbol(for: snapshot.season))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .minimumScaleFactor(0.7)
+                // The hive's season, and behind it what that means against
+                // the one outside. It is the one place both clocks are said
+                // together.
+                Button {
+                    showingClocks = true
+                } label: {
+                    Label(snapshot.season.displayName, systemImage: Theme.symbol(for: snapshot.season))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .minimumScaleFactor(0.7)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(snapshot.season.displayName) in the hive")
+                .accessibilityHint("Explains the hive's time and yours")
+                .popover(isPresented: $showingClocks) {
+                    TwoClocksCard(hive: snapshot.season)
+                        .presentationCompactAdaptation(.popover)
+                }
             }
 
             Text(snapshot.headline)
@@ -1134,6 +1229,59 @@ private struct StatusHeader: View {
     }
 }
 
+/// Two seasons, side by side, and why there are two.
+private struct TwoClocksCard: View {
+
+    let hive: Season
+
+    @AppStorage("hemisphere") private var hemisphereRaw = Hemisphere.likelyHere.rawValue
+
+    private var outside: Season {
+        RealSeason.current(in: Hemisphere(rawValue: hemisphereRaw) ?? .northern)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 14) {
+                clock(hive, caption: "In the hive")
+                Image(systemName: "arrow.left.arrow.right")
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+                clock(outside, caption: "Where you are")
+            }
+            .frame(maxWidth: .infinity)
+
+            Text(TwoClocks.explanation(
+                hive: hive, outside: outside,
+                realSecondsPerTick: SimClock.defaultRealSecondsPerTick
+            ))
+            // Primary, not secondary: a popover is glass, and grey on glass
+            // over a busy page is hard to read.
+            .font(.footnote)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(18)
+        .frame(width: 300)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(TwoClocks.headline(hive: hive, outside: outside))
+    }
+
+    private func clock(_ season: Season, caption: String) -> some View {
+        VStack(spacing: 4) {
+            Image(systemName: Theme.symbol(for: season))
+                .font(.title2)
+                .foregroundStyle(Theme.honey)
+            Text(season.displayName)
+                .font(.subheadline.weight(.semibold))
+            Text(caption)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
 private struct WeatherChip: View {
 
     let weather: Weather
@@ -1169,6 +1317,8 @@ private struct AttentionRow: View {
     let attention: DashboardSummary.Attention
     let alerts: [ColonyAlert]
     @Binding var isExpanded: Bool
+    /// Opens the page where something can be done about one of them.
+    let go: (DashboardSummary.Tile.Kind) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -1215,7 +1365,7 @@ private struct AttentionRow: View {
             if isExpanded {
                 ForEach(alerts) { alert in
                     Divider()
-                    AlertRow(alert: alert)
+                    AlertRow(alert: alert, go: go)
                 }
             }
         }
@@ -1225,11 +1375,30 @@ private struct AttentionRow: View {
     }
 }
 
+/// What is wrong, what would help, and the way to it.
+///
+/// The whole row is the button. It ends in the name of where it goes — "Find
+/// Them Flowers", "See the Queen" — because the alert's own last line is
+/// advice, and advice with no door in it is a thing to feel bad about.
 private struct AlertRow: View {
 
     let alert: ColonyAlert
+    let go: (DashboardSummary.Tile.Kind) -> Void
+
+    private var remedy: DashboardSummary.Remedy { DashboardSummary.remedy(for: alert.kind) }
 
     var body: some View {
+        Button {
+            go(remedy.page)
+        } label: {
+            row
+        }
+        .buttonStyle(PressableTileStyle(pressedScale: 0.98))
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(remedy.label)
+    }
+
+    private var row: some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: alert.severity == .critical
                   ? "exclamationmark.triangle.fill"
@@ -1252,11 +1421,18 @@ private struct AlertRow: View {
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+
+                Label(remedy.label, systemImage: "arrow.right.circle.fill")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Theme.honey)
+                    .padding(.top, 2)
             }
+            .multilineTextAlignment(.leading)
 
             Spacer(minLength: 0)
         }
-        .accessibilityElement(children: .combine)
+        .foregroundStyle(.primary)
+        .contentShape(Rectangle())
     }
 }
 
@@ -1294,14 +1470,14 @@ struct StoresSection: View {
             MeterView(
                 label: "Winter Stores",
                 value: stores.winterReadiness,
-                caption: "\(Int(stores.edibleEnergy.rounded())) of \(Int(stores.winterRequirement.rounded())) needed",
+                caption: "\(stores.edibleEnergy.asWeight) of the \(stores.winterRequirement.asWeight) needed",
                 tint: stores.isWinterReady ? Theme.healthy : Theme.caution,
                 symbolName: "snowflake"
             )
 
             if banked >= 1 {
                 Label(
-                    "\(Int(banked.rounded()).counted("unit")) taken and still yours to give back",
+                    "\(banked.asWeight) taken and still yours to give back",
                     systemImage: "arrow.uturn.backward.circle"
                 )
                 .font(.caption)
@@ -1337,7 +1513,7 @@ private struct ResourceTile: View {
     var delta: Double? = nil
 
     private var spokenAmount: String {
-        "\(kind.displayName): \(Int(amount.rounded()))" + spoken(delta: delta)
+        "\(kind.displayName): \(amount.asWeight)" + spoken(delta: delta, as: .weight)
     }
 
     var body: some View {
@@ -1347,16 +1523,17 @@ private struct ResourceTile: View {
                 .imageScale(.large)
                 .accessibilityHidden(true)
 
-            Text(amount, format: .number.precision(.fractionLength(0)))
+            // By weight: a unit of the engine's is 40 g (`ColonyScale`).
+            Text(amount.asWeight)
                 .font(.headline.monospacedDigit())
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 // The live tick changes these every few minutes; rolling the
                 // digits is what lets the player see the colony working.
-                .contentTransition(.numericText(value: amount.rounded()))
-                .animation(.snappy, value: amount.rounded())
+                .contentTransition(.numericText(value: amount))
+                .animation(.snappy, value: amount.asWeight)
 
-            if let delta { DeltaChip(delta: delta) }
+            if let delta { DeltaChip(delta: delta, measure: .weight) }
 
             Text(kind.displayName)
                 .font(.caption2)
@@ -1408,7 +1585,7 @@ struct PopulationSection: View {
 
             if population.winterBees > 0 {
                 Label(
-                    "\(population.winterBees.counted("winter bee")) — long-lived, and what carries the colony to spring",
+                    "\(population.winterBees.scaled("winter bees")) — long-lived, and what carries the colony to spring",
                     systemImage: "snowflake"
                 )
                 .font(.caption)
@@ -1429,6 +1606,8 @@ struct PopulationSection: View {
     }
 }
 
+/// A count of bees. The engine's figure in, the bees it stands for out:
+/// sixty to each (`ColonyScale`).
 private struct CountPill: View {
 
     let value: Int
@@ -1437,13 +1616,13 @@ private struct CountPill: View {
 
     var body: some View {
         VStack(spacing: 2) {
-            Text("\(value)")
+            Text(value.asBees)
                 .font(.title3.weight(.semibold).monospacedDigit())
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .contentTransition(.numericText(value: Double(value)))
                 .animation(.snappy, value: value)
-            if let delta { DeltaChip(delta: Double(delta)) }
+            if let delta { DeltaChip(delta: Double(delta), measure: .bees) }
             Text(label)
                 .font(.caption2)
                 .foregroundStyle(.secondary)
@@ -1452,7 +1631,7 @@ private struct CountPill: View {
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(label): \(value)" + spoken(delta: delta.map(Double.init)))
+        .accessibilityLabel("\(label): \(value.asBees)" + spoken(delta: delta.map(Double.init), as: .bees))
     }
 }
 
@@ -1494,7 +1673,7 @@ private struct BroodBar: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(
-            "Brood: \(population.eggs.counted("egg")), \(population.larvae.counted("larva", plural: "larvae")), \(population.pupae.counted("pupa", plural: "pupae"))"
+            "Brood: \(population.eggs.scaled("eggs")), \(population.larvae.scaled("larvae")), \(population.pupae.scaled("pupae"))"
         )
     }
 }
@@ -1504,7 +1683,7 @@ extension BroodBar {
     @ViewBuilder fileprivate var legend: some View {
         ForEach(segments, id: \.stage) { segment in
             HStack(spacing: 4) {
-                Label("\(segment.count)", systemImage: "circle.fill")
+                Label(segment.count.asBees, systemImage: "circle.fill")
                     .labelStyle(LegendLabelStyle(colour: Theme.colour(for: segment.stage)))
                     .font(.caption2)
                 Text(segment.stage.displayName)
@@ -1604,7 +1783,7 @@ struct NestConditionSection: View {
                 // player to work out that the first is comb built against the
                 // room the cavity has, and the second is built comb standing
                 // empty.
-                Text("\(nest.builtCells) of \(nest.capacity) cells built")
+                Text("\(nest.builtCells.asBees) of \(nest.capacity.asBees) cells built")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
             }
@@ -1612,7 +1791,7 @@ struct NestConditionSection: View {
             MeterView(
                 label: "Comb in Use",
                 value: nest.combOccupancy,
-                caption: "\(nest.freeCells) empty",
+                caption: "\(nest.freeCells.asBees) empty",
                 tint: nest.combOccupancy > 0.9 ? Theme.caution : Theme.comb,
                 symbolName: "hexagon.fill"
             )
@@ -1683,7 +1862,7 @@ private struct RoomRow: View {
             Divider()
 
             if nest.siteCanBeExtended {
-                Text("The comb has filled the cavity. There is room here for about \(nest.combExtensionRemaining.counted("more cell", plural: "more cells")) — give it to them and they will keep building; leave it and they will divide instead.")
+                Text("The comb has filled the cavity. There is room here for about \(nest.combExtensionRemaining.scaled("more cells")) — give it to them and they will keep building; leave it and they will divide instead.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

@@ -196,7 +196,7 @@ private struct InlineView: View {
             Label(
                 summary.shortHeadline.count > 12
                     ? summary.shortHeadline
-                    : "\(summary.shortHeadline) · \(summary.population) bees",
+                    : "\(summary.shortHeadline) · \(summary.population.scaled("bees"))",
                 systemImage: "hexagon.fill"
             )
         } else {
