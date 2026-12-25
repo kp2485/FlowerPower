@@ -1052,16 +1052,18 @@ shows nothing of it; the widget, at most, a direction the foragers are flying.
 - Whether a followed swarm should keep the calendar. It does as built, and
   section 11 has what that costs a swarm that leaves in June. The alternative
   is one argument to `followSwarm(toSiteAt:)`.
-- **Whether the roster at home is now too gentle.** With every animal on its
-  own ground, English country has a third fewer attacks than it had and two
-  years' survival is up from 78% to 81% (section 4a; PLAN.md, 2026-12-24).
-  Nothing was retuned. `biomeThreatScale` and the home tables are the
-  levers, and the honest alternative is to leave it: an English wood *is*
-  gentler than a savanna.
-- **Whether a photograph of a plant from home should bring ground from
-  home.** It does as built — clover finds a meadow if none is in range — and
-  measured it does not make the game easier. Restricting it to far country
-  is one line in `Simulation.findHomeGround`.
+- ~~Whether the roster at home is now too gentle.~~ Decided 2026-12-25:
+  left as it is. With every animal on its own ground, English country has a
+  third fewer attacks than it had and two years' survival went from 78% to
+  81%, which is inside the noise (section 4a; PLAN.md, 2026-12-24). An
+  English wood *is* gentler than a savanna, and the danger is in the ground
+  a photograph brings. `biomeThreatScale` and the home tables are the levers
+  if that is ever wanted back.
+- ~~Whether a photograph of a plant from home should bring ground from
+  home.~~ Decided 2026-12-25: it does, as built. Clover finds a meadow if
+  none is in range, and measured it does not make the game easier.
+- ~~How big the founding swarm is.~~ Decided 2026-12-25: a real size, and
+  the player's to vary when a colony is started. PLAN.md, 2026-12-25.
 - ~~The predator roster's nationality.~~ Decided 2026-09-24: assigned to
   biomes, and the game is nowhere in particular — it no longer knows where
   the player is, since location was removed. PLAN.md section 3 has the

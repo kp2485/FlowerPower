@@ -155,7 +155,9 @@ struct DecisionTests {
         for _ in 0..<20 { _ = simulation.stepDay() }
         let adults = simulation.hive.adultCount
         let honey = simulation.hive.resources[.honey]
-        let founding = try! #require(Hive.foundingStores[.honey])
+        // A founding colony's start, for as many bees as are going.
+        let provision = Fixture.movingProvision(simulation)
+        let founding = try! #require(Hive.foundingStores(provisionedFor: provision)[.honey])
         #expect(simulation.hive.broodCount > 0)
         #expect(honey > founding, "needs stores to lose")
 
@@ -165,7 +167,9 @@ struct DecisionTests {
         #expect(simulation.hive.broodCount == 0)
         // It starts again as a founding colony does, and no better.
         #expect(simulation.hive.comb.builtCells
-                == Hive.foundingComb(capacity: HiveLocationType.cave.maximumCells).builtCells)
+                == Hive.foundingComb(
+                    capacity: HiveLocationType.cave.maximumCells, provisionedFor: provision
+                ).builtCells)
         #expect(simulation.hive.location.type == .cave)
         #expect(simulation.hive.resources[.honey] == founding)
     }
@@ -483,7 +487,7 @@ struct DecisionTests {
         let tooEarly = green.split()
         #expect(tooEarly == false)
 
-        var small = Fixture.thrivingSimulation(config: .standard, seed: 21)
+        var small = Fixture.thrivingSimulation(config: Fixture.smallSwarm, seed: 21)
         #expect(small.hive.adultWorkerCount < SimulationConfig.standard.swarmMinimumPopulation)
         #expect(small.canSplit == false)
         let refused = small.split()

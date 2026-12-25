@@ -302,7 +302,15 @@ public struct Hive: Codable, Equatable, Sendable {
     ///
     /// The composition is kept and the workforce scaled to a small cast swarm,
     /// which is what actually arrives at an empty cavity looking for a home.
+    ///
+    /// Since 2026-12-25 this is no longer how big a new colony is
+    /// (`SimulationConfig.foundingWorkers`, `FoundingSwarm`). It is the size
+    /// `foundingStores` and `foundingComb` were measured at, and so the one
+    /// they are scaled from.
     public static let foundingWorkerCount = 24
+
+    /// Drones in the founding swarm, beside the queen and the workers.
+    public static let foundingDroneCount = 2
 
     /// What a colony has when it has just settled into a cavity: the stores
     /// it arrived with, and the first comb.
@@ -320,19 +328,44 @@ public struct Hive: Codable, Equatable, Sendable {
         Comb(workerCells: 60, droneCells: 6, capacity: capacity)
     }
 
+    /// `foundingStores`, for a colony provisioned as `workers` bees are:
+    /// exactly those at `foundingWorkerCount`, in proportion otherwise.
+    public static func foundingStores(provisionedFor workers: Int) -> [ResourceKind: Double] {
+        let provision = max(1, workers)
+        guard provision != foundingWorkerCount else { return foundingStores }
+        let scale = Double(provision) / Double(foundingWorkerCount)
+        var stores = foundingStores
+        // In `ResourceKind`'s own order rather than the dictionary's.
+        for kind in ResourceKind.allCases {
+            if let amount = stores[kind] { stores[kind] = amount * scale }
+        }
+        return stores
+    }
+
+    /// `foundingComb`, likewise, and never more than the cavity holds.
+    public static func foundingComb(capacity: Int, provisionedFor workers: Int) -> Comb {
+        let provision = max(1, workers)
+        guard provision != foundingWorkerCount else { return foundingComb(capacity: capacity) }
+        let scale = Double(provision) / Double(foundingWorkerCount)
+        let workerCells = min(Int((60 * scale).rounded()), max(60, capacity * 9 / 10))
+        let droneCells = min(Int((6 * scale).rounded()), max(6, capacity - workerCells))
+        return Comb(workerCells: workerCells, droneCells: droneCells, capacity: capacity)
+    }
+
     /// The founding colony: a queen, two drones, and a swarm of workers spread
     /// across every age, arriving with honey in their crops.
     public static func newColony(
         at location: HiveLocation,
         ids: inout IDGenerator,
         genetics: QueenGenetics = .standard,
-        workerCount: Int = foundingWorkerCount
+        workerCount: Int = foundingWorkerCount,
+        provisionedFor: Int? = nil
     ) -> Hive {
         var bees: [Bee] = [
             Bee(id: ids.next(), kind: .queen, stage: .adult, daysInStage: 10)
         ]
 
-        for _ in 0..<2 {
+        for _ in 0..<foundingDroneCount {
             bees.append(Bee(id: ids.next(), kind: .drone, stage: .adult, daysInStage: 12))
         }
 
@@ -354,18 +387,13 @@ public struct Hive: Codable, Equatable, Sendable {
         // A bigger swarm carries more and builds more in its first days.
         // One at the founding size, so the colony every save and every
         // measurement began with is exactly the colony it was.
-        let scale = Double(max(1, workerCount)) / Double(foundingWorkerCount)
-        var stores = foundingStores
-        var comb = foundingComb(capacity: location.type.maximumCells)
-        if workerCount != foundingWorkerCount {
-            for kind in ResourceKind.allCases {
-                if let amount = stores[kind] { stores[kind] = amount * scale }
-            }
-            let capacity = location.type.maximumCells
-            let workerCells = min(Int((60 * scale).rounded()), max(60, capacity * 9 / 10))
-            let droneCells = min(Int((6 * scale).rounded()), max(6, capacity - workerCells))
-            comb = Comb(workerCells: workerCells, droneCells: droneCells, capacity: capacity)
-        }
+        //
+        // `provisionedFor` is how many workers' worth of that it gets, which
+        // need not be how many workers there are: see
+        // `SimulationConfig.foundingProvisionWorkers`.
+        let provision = max(1, provisionedFor ?? workerCount)
+        let stores = foundingStores(provisionedFor: provision)
+        let comb = foundingComb(capacity: location.type.maximumCells, provisionedFor: provision)
 
         return Hive(
             location: location,

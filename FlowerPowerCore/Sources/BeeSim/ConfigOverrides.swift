@@ -37,6 +37,9 @@ extension SimulationConfig {
         case "dearthThresholdPerBee": dearthThresholdPerBee = value
         case "sharedPatchYield": sharedPatchYield = value
         case "foundingWorkers": foundingWorkers = Int(value)
+        case "swarmProvisionWorkers": swarmProvisionWorkers = Int(value)
+        case "foundingProvisionWorkers": foundingProvisionWorkers = Int(value)
+        case "moveProvisionWorkers": moveProvisionWorkers = Int(value)
         case "patchFreshDays": patchFreshDays = Int(value)
         case "patchFadeDays": patchFadeDays = Int(value)
 

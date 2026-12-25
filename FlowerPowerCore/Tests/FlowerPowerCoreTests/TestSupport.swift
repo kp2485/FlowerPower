@@ -17,6 +17,18 @@ extension Date {
 
 enum Fixture {
 
+    /// The standard settings with the 24-bee founding colony the game began
+    /// with until 2026-12-25.
+    ///
+    /// For scenarios that are *about* a small colony: a seed that reproduces
+    /// sixty bees coming through winter, a colony too small to divide. They
+    /// say so by asking for this, where they used to get it by default.
+    static var smallSwarm: SimulationConfig {
+        var config = SimulationConfig.standard
+        config.foundingWorkers = Hive.foundingWorkerCount
+        return config
+    }
+
     // The real catalogue entries. Fixtures used to be stand-ins with
     // hand-picked richness numbers, which meant the tests were exercising a
     // forage model no player would ever meet — and could not see anything the
@@ -45,6 +57,15 @@ enum Fixture {
 
     /// A colony with plentiful forage close to hand, so tests that are not
     /// about scarcity are not accidentally about scarcity.
+    /// How many workers' worth of a founding colony's start `simulation`
+    /// would arrive with if it moved house now.
+    static func movingProvision(_ simulation: Simulation) -> Int {
+        SimulationConfig.provision(
+            forSwarmOf: simulation.hive.adultWorkerCount,
+            per: simulation.config.moveProvisionWorkers
+        )
+    }
+
     static func thrivingSimulation(
         patches: Int = 14,
         distance: Double = 300,
@@ -65,11 +86,25 @@ enum Fixture {
         // units of honey fills every one — leaving the queen nowhere to lay and
         // the foragers nowhere to put nectar. That is real behaviour (a
         // honey-bound colony), but it is not what most of these tests are for.
+        //
+        // Never more than the cavity holds. An open branch holds 200 cells
+        // and this used to put 297 in it; the tests that noticed only passed
+        // because a 24-bee colony lost comb it could not keep.
+        //
+        // And never less than the colony was founded with. A swarm of ten
+        // thousand arrives to 451 cells, and cutting that to 297 left it
+        // honey-bound: with seed 4,040 it brought nothing in from the ninth
+        // day on, which is not a thriving colony and made a test about
+        // foraging pass or fail on nothing.
+        let capacity = locationType.maximumCells
+        let founded = simulation.hive.comb
+        let workerCells = max(min(drawnComb, capacity * 7 / 8), founded.cells[.worker, default: 0])
+        let droneCells = min(max(drawnComb / 7, founded.cells[.drone, default: 0]), capacity - workerCells)
         simulation.mutateWorld { world in
             world.hive.comb = Comb(
-                workerCells: drawnComb,
-                droneCells: drawnComb / 7,
-                capacity: locationType.maximumCells
+                workerCells: workerCells,
+                droneCells: droneCells,
+                capacity: capacity
             )
         }
 

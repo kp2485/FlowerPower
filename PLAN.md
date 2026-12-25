@@ -54,6 +54,7 @@ colony at its real size" below.
 | Balance, other presets | With the world on, 2026-09-24: gentle **98% / 90%**, harsh **69% / 11%**. Before the honey-bound corrections the same morning they were 92% / 25% and 57% / 12% — gentle, the easy preset, was the worst of the three at two years, because its colonies filled their comb with honey and could not rear their way out. See item 7 in section 3 |
 | Balance, distance | Every world-off number above was measured at `beesim`'s default 400 m, which was the recorded 89% / 66% baseline until 2026-09-16 and is 89% / 62% now. The app's own flowers sat at the engine's nominal 800 m, which measured 86% / 54%. The garden the world plants them in measured 86% / 64% on 2026-09-15. Phase 2's corrections and its dance-distance exponent moved all of that again, and the garden with the country around it is the row above. See "the ground" and "the country" in section 2 |
 | Balance, following a swarm | New on 2026-12-24, `beesim --follow`, 193 swarms each played for a year every way: stay **84%**, follow to the roomiest cavity on offer **70%**, to the nearest **33%**, move the whole colony on day 60 **62%**. Before the fix the same day following was **4%** and moving **0%**, and had been since either was written. The world-on baseline is 77% before the phase and 78% after (200 colonies, two years). See "colonising" in section 2 |
+| Balance, a real founding swarm | Since 2026-12-25 a colony is founded from 10,000 bees (164 workers), or 4,000 or 16,000 at the player's choice, where it was 1,400. Every figure above this row was measured at the old start. At the new one: world on **94%** first spring, **77%** second (400 colonies), 46% third, 5.6 swarms; world off 78% at two years; Forgiving 98% / 94%; Harsh 80% / 36%; following the scouts' choice 78%, the nearest cavity 43%, moving house on day 30 56% (`--follow`, 200). The old start re-taken the same day, world on: 82% at two years. See the 2026-12-25 entry in section 2 |
 | `beesim` | `--fates` measures the wild colonies' seasonal table and prints the block to paste into `WildColonyFates.swift`, `--fates-check` runs fresh colonies against it, `--follow` plays a swarm's choice out each way and `--follow-trace N` writes one out. Sweeps any constant with `--set`, any player policy with `--policy`, reports forage scale with `--scale`; `--world` for the world as the app plays it, `--world --patches 0` for wild forage alone, `--biome <name>` to force the home biome |
 
 #### Two fixes for one collapse, and the merge that kept one
@@ -2157,6 +2158,183 @@ Lock Screen widgets and the watch complication were not put on a face.
 run. The engine is untouched by any of this, so its 896 stand.
 
 Not walked through on a phone: all of this was seen in the simulator.
+
+### 2026-12-25 — three decisions, and a colony founded from a real swarm
+
+Kyle was asked the three questions the living-world entry left open and
+answered all three.
+
+**Predator pressure at home: left as it is.** Nothing retuned.
+**A photograph of a home plant brings home ground: kept as built.**
+Both are struck through in `docs/WORLD.md` with the date.
+
+**The founding swarm: "make it realistic and vary as a starting option."**
+Read here as: a real swarm by default, and a choice among real sizes
+whenever a colony is started. That reading is the implementer's.
+
+**What was built.** `FoundingSwarm` has three sizes, offered on the
+first-run screen, on Start a New Colony in Settings and after a collapse:
+
+| | workers | bees on the first day | what it is |
+|---|---|---|---|
+| A Small Swarm | 64 | 4,000 | a late afterswarm |
+| **An Ordinary Swarm** (the default) | 164 | 10,000 | the middle of the recorded range |
+| A Big Swarm | 264 | 16,000 | a prime swarm from a strong colony |
+
+Three workers short of the round figure each time, because the queen and
+two drones come too and the Colony screen counts them: 66 workers made the
+chooser say "4,000 bees" and the next screen "4,100". Stores and first
+comb scale with the swarm as they did when the size became a setting
+(`SimulationConfig.foundingWorkers`, now 164). A save in progress keeps the
+colony it has; the size is only read when a colony is founded.
+
+**What it costs, measured.** `beesim --trials 400 --days 720 --patches 9
+--restock 45 --world --set foundingWorkers=N`, left to instinct:
+
+| founding workers | as bees | alive at two years | median peak | winter cluster | swarms cast | starved | absconded |
+|---|---|---|---|---|---|---|---|
+| 24 (the old start) | 1,400 | 82% | 676 | 452 | 3.3 | 44 | 4 |
+| 64 | 4,000 | 78% | 802 | 473 | 5.1 | 44 | 17 |
+| **164** | 10,000 | **77%** | 913 | 502 | 5.6 | 41 | 28 |
+| 264 | 16,000 | 75% | 920 | 503 | 6.0 | 51 | 24 |
+
+The table in the entry above said a real-size start "does not make the
+game easier or harder", on a hundred colonies each. On four hundred it is
+a little harder: **a real swarm of any size is about five points below the
+handful the game used to start with** (919 of 1,200 against 330 of 400,
+some two and a half standard errors). The three sizes cannot be told apart
+from one another. The same sweep was run first at 66, 167 and 266 workers
+and came out 76%, 74% and 83%; three workers either way moves a row by as
+much as the sizes differ, which is the honest width of these numbers.
+
+**The whole gap is absconding.** As many starve at every size. What a real
+swarm does that the handful did not is abandon the nest under predation:
+17 to 28 colonies in 400, against 4. Why was not traced. `SwarmSystem`
+lets a colony go after six raids that hurt in three weeks, and a colony
+that is big in its first summer presumably meets more of them. Nothing
+was retuned: Kyle's answer on predators the same day was to leave them.
+`abscondAttackThreshold` and `abscondMaximumChance` are the levers.
+
+Everything else, at the new default (200 colonies unless said):
+
+| | before | now |
+|---|---|---|
+| world on, first spring / second | 92% / 82% (the second re-taken today, 400 colonies) | **94% / 77%** |
+| world on, third spring | not on record | 46% |
+| world off, two years | 74% | 78% |
+| Forgiving, first / second | 98% / 90% | 98% / 94% |
+| Harsh, first / second | 69% / 12% | 80% / 36% |
+| no flowers photographed, alive at 120 days | 94% (old start, 100 colonies) | 93% (100 colonies) |
+
+Every other "before" figure is September's and was not re-taken at the old
+start today, so those rows mix this change with three months of others. Settings quoted them and quotes the new ones now; "fewer than half
+see a third" spring, which it also says of Natural, still holds.
+
+**What else moved, and was put back by measurement.** A colony founded from
+ten thousand bees swarms sooner and bigger: on the one seed traced (1002,
+at 168 workers), day 55 with 150 workers against day 108 with 63. Followed
+swarms and colonies that move were given a fixed start sized for the old
+game, and on it the bigger ones go hungry (that seed's swarm was dead by
+day 50). `beesim --follow --trials 200 --patches 9 --restock 45`, alive a
+year after the choice:
+
+| | old start (24) | new start, fixed provision | **new start, as shipped** |
+|---|---|---|---|
+| stay with the old colony | 91% | 94% | 94% |
+| the scouts' choice | 80% | 72% | **78%** |
+| the roomiest cavity | 71% | 68% | 74% |
+| the nearest cavity | 41% | 36% | 43% |
+| new country | 89% | 76% | 85% |
+| move the whole colony, day 30 | 63% | 42% | **56%** |
+
+Two settings do it. `swarmProvisionWorkers` is 96: a followed or adopted
+swarm of up to 96 workers arrives to exactly what it always did, and a
+bigger one to proportionally more. `moveProvisionWorkers` is 64, the same
+rule for a colony that moves house, still never more than it had. They
+differ because one value could not restore both (measured at 167 workers):
+at 96 moving stays at 38%, and at 64 following the scouts is 92%, as safe
+as staying, which it never was. The harness's moving arm is day 30 now;
+day 60 is after the first swarm at the new size, and only 18 colonies in a
+hundred had not swarmed by then.
+
+**A third setting was measured and left alone.** `foundingProvisionWorkers`
+(24) is how much of the founding stores and comb a swarm from off the map
+gets per bee. Leaner starts were tried because an ordinary swarm now
+arrives with about 27,000 cells of comb already drawn, and a big one with a tree
+cavity all but full, which no swarm has on its first day. Measured at 167
+workers: with a garden, two years' survival does not move (74%, 74%, 76%,
+72% of 200 at 24, 64, 96 and a fixed start). With no flowers photographed it does: 94%, 85%, 84%,
+73% of 100 alive at 120 days. The generous start is what carries a new
+player to their first photograph, so it stays, and the comb is the price.
+
+**Sources, and where it is compressed.**
+
+- Swarm sizes: Fell et al. 1977, central New York, 0.3 to 5.3 kg and 1.5 kg
+  on average; Winston 1980, Kansas, prime swarms about 16,000, first
+  afterswarms about 11,500, later ones about 4,000. Both from accounts of
+  the papers (theapiarist.org; a USDA review by Villa), not the papers.
+- **A small swarm in nature is an afterswarm with a virgin queen.** Every
+  founding swarm here has a laying queen.
+- **The comb on arrival**, as above. A real swarm draws it over weeks.
+- **Following is safer here than in nature**, where most swarms do not see
+  a second summer. 80% is the game's number and was Kyle's game before
+  today; it was kept, not chosen again.
+
+**Tests.** The engine: 245 XCTest and 727 Swift Testing, 972 in all, no
+failures. In the full run one timing bound failed (a year's catch-up in a
+debug build, 15.8 s against 15) with a watch build running beside it; alone
+it takes 7.3 s and its bundle passes. In release a year of an ordinary
+swarm's colony catches up in 0.30 s against 0.22 s for the old start,
+process start included, so the widget's budget is not in question. The
+app's own unit tests: 24 in 5 suites, no failures; its UI tests were not
+run. Tests that leaned on the 24-bee start were looked at one by one:
+
+- Four in `SecondYearTests` and one in `DecisionTests` are about a small
+  colony and now say so (`Fixture.smallSwarm`). `VarroaTests` holds the
+  24-bee colony its figures were measured on: at real size seed 42 stood at
+  0.352 on day 300, over the 0.3 the test holds, and no colony of 200 died
+  of disease in its first year.
+- The feed test's bank was too small for a colony seven times the size.
+- "A colony two months in has foragers" is a month now, because on day 60 a
+  colony that swarmed on day 55 truly has none.
+- **The thriving fixture was not thriving.** It set the comb to 297 cells,
+  which is more than a 24-bee colony is founded with and less than a
+  ten-thousand-bee one (451). Cut down like that the colony was honey-bound
+  and brought in nothing from the ninth day, which is how "an alarmed
+  colony brings in less than a calm one" came to fail on 174 against 175.
+  The fixture now never gives less comb than the colony arrived with, nor
+  more than the cavity holds (it used to put 297 cells in a 200-cell
+  branch). The nest "larger than the canvas can show" is built by hand in
+  its own test: no cavity in the game is.
+- Five tests that pinned a moved colony to the fixed start now expect the
+  start for as many bees as went.
+- New: the three sizes fit every cavity and read as the Colony screen will
+  say them; a followed swarm's start below and above 96 workers; a moved
+  colony's, and never more than it had.
+
+**Seen in the simulator**, iPhone, light mode: the chooser on first run at
+ordinary and at the largest non-accessibility text size (nothing cut off;
+the bee count drops to its own line when it does not fit), and on Start a
+New Colony in Settings; a big, a small and an ordinary swarm each settled
+and the Colony screen agreeing with the chooser on the count. **Not seen:**
+the chooser after a collapse (`ContentView`, both paths) and in
+`SiteChooserView`, which need a dead colony; accessibility text sizes; dark
+mode; a phone. The watch app builds and was not run.
+
+**Seen, and not settled.**
+
+- **For about ten days after its first swarm a colony has no bee of
+  foraging age**, and again around day 40 when the founding bees have all
+  died. Both were true at the old size and are plainer at the new one
+  (0 of 133 adults on day 60, seed 99, 168 workers). Whether a real colony
+  has that gap is worth an afternoon with the literature.
+- **Why real-sized colonies abscond more** was not traced, as above.
+- **The comb a swarm arrives with**, as above: about 27,000 cells for an
+  ordinary swarm on its first day.
+- **The last first-run page at very large text** puts "Not Now" below the
+  fold with the page dots over the button above it. It scrolls, and it was
+  like that before today.
+
 
 ## 3. What is next
 

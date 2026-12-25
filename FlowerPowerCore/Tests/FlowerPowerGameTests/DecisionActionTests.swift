@@ -364,13 +364,16 @@ struct DecisionActionTests {
 
     @Test("Feeding gives the colony exactly what it is short of")
     func feedGivesTheShortfall() {
-        let store = short(honey: 40, bank: 400)
+        // A bank that covers it. Four hundred did for the 24-bee colony the
+        // game began with; one founded from ten thousand needs more winter.
+        let store = short(honey: 40, bank: 4_000)
         let shortfall = store.snapshot.storesShortfall
         #expect(shortfall > 0)
+        #expect(shortfall < 4_000, "the bank in this test does not cover the shortfall")
 
         #expect(store.apply(.feed))
         #expect(store.snapshot.storesShortfall < 0.001, "the card would still say short")
-        #expect(abs(store.snapshot.honeyTaken - (400 - shortfall)) < 0.001)
+        #expect(abs(store.snapshot.honeyTaken - (4_000 - shortfall)) < 0.001)
     }
 
     @Test("A colony with nothing banked cannot be fed, and nothing changes")

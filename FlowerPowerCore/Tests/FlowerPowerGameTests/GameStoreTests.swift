@@ -209,14 +209,18 @@ final class GameStoreTests: XCTestCase {
     }
 
     func testEmphasisingAJobReportsHowManyBeesTookItUp() async {
+        // A month, not two. A colony founded from ten thousand bees throws
+        // its first swarm at about day 55, the swarm takes the older bees,
+        // and for ten days after that nobody left is of an age to forage:
+        // on day 60 with this seed the true answer is none.
         let (store, clock) = makeStore()
-        clock.advance(simulatedDays: 60)
+        clock.advance(simulatedDays: 30)
         store.catchUp()
 
         let assigned = store.emphasise(.foragingBee)
         XCTAssertGreaterThan(
             assigned, 0,
-            "a colony two months in should have bees able to forage"
+            "a colony a month in should have bees able to forage"
         )
 
         store.clearAllAssignments()
@@ -250,17 +254,28 @@ final class GameStoreTests: XCTestCase {
         store.catchUp()
         let adults = store.snapshot.population.adults
         XCTAssertGreaterThan(store.snapshot.population.brood, 0, "needs brood to lose")
+        let before = store.snapshot.nest.builtCells
 
         store.relocateHive(to: HiveLocation(type: .cave))
 
         XCTAssertEqual(store.snapshot.nest.siteType, .cave)
         XCTAssertEqual(store.snapshot.population.adults, adults, "the adults all go")
         XCTAssertEqual(store.snapshot.population.brood, 0, "the brood is left behind")
-        XCTAssertEqual(
-            store.snapshot.nest.builtCells,
-            Hive.foundingComb(capacity: HiveLocationType.cave.maximumCells).builtCells,
-            "and so is the comb: it starts again with a founding colony's"
-        )
+        // The snapshot counts adults, not adult workers, so this is a range:
+        // a founding colony's first comb at the least, and at the most what
+        // that many workers would be given. The exact figure is the engine's
+        // test (`LivingWorldTests.movingProvision`).
+        let capacity = HiveLocationType.cave.maximumCells
+        let most = Hive.foundingComb(
+            capacity: capacity,
+            provisionedFor: SimulationConfig.provision(
+                forSwarmOf: adults, per: SimulationConfig.standard.moveProvisionWorkers
+            )
+        ).builtCells
+        let built = store.snapshot.nest.builtCells
+        XCTAssertGreaterThanOrEqual(built, Hive.foundingComb(capacity: capacity).builtCells)
+        XCTAssertLessThanOrEqual(built, most, "it starts again with a founding colony's comb, for as many as went")
+        XCTAssertLessThan(built, before, "and the comb it had is left behind")
     }
 
     // MARK: - Failure handling

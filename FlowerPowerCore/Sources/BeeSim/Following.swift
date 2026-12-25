@@ -40,9 +40,11 @@ enum Following {
         /// distance.
         case nearestNextSpring = "nearest site, next spring"
         /// Not a swarm at all: the whole colony leaving for the nearest
-        /// cavity on day 60, before it would have swarmed. What the Move
+        /// cavity on day 30, before it would have swarmed. (Day 60 until
+        /// 2026-12-25, which a colony founded from ten thousand bees has
+        /// usually swarmed by.) What the Move
         /// button does, measured beside the choices it sits next to.
-        case moveHouse = "move the whole colony, day 60"
+        case moveHouse = "move the whole colony, day 30"
     }
 
     struct Outcome {
@@ -141,7 +143,7 @@ enum Following {
         while parent.world.lastSwarm == nil, day < 2 * Season.daysPerYear, !parent.hive.isCollapsed {
             _ = parent.stepDay()
             day += 1
-            if day == 60, parent.world.lastSwarm == nil { early = parent }
+            if day == 30, parent.world.lastSwarm == nil { early = parent }
             if restockEvery > 0, day % restockEvery == 0 {
                 parent.pruneDepletedPatches()
                 for index in 0..<3 {

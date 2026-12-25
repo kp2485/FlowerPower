@@ -50,11 +50,12 @@ struct FirstRunView: View {
     @Environment(GameStore.self) private var store
 
     @State private var hasReadTheIntroduction = false
+    @State private var swarm = FoundingSwarm.standard
 
     var body: some View {
         if hasReadTheIntroduction {
-            NewColonyView(reason: .firstColony) { site in
-                store.startNewGame(at: HiveLocation(type: site))
+            NewColonyView(reason: .firstColony, swarm: $swarm) { site in
+                store.startNewGame(at: HiveLocation(type: site), swarm: swarm)
             }
         } else {
             OnboardingView { hasReadTheIntroduction = true }

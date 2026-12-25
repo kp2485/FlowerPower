@@ -168,16 +168,81 @@ public struct SimulationConfig: Codable, Equatable, Sendable {
     /// colony never meets it.
     public var foundingCombCells: Int = 50
 
-    /// Workers in the swarm a first colony is founded from.
+    /// Workers in the swarm a colony is founded from, when the swarm comes
+    /// from off the map: the first colony, and one begun again.
     ///
-    /// `Hive.foundingWorkerCount`, which is 24: at sixty bees to a bee,
-    /// about 1,400. That is a small cast swarm. A prime swarm is ten to
-    /// twelve thousand — some 170 to 200 here — and this is a setting so
-    /// that the difference can be measured (`beesim --set foundingWorkers=`)
-    /// rather than argued about. The stores and the first comb a colony is
-    /// given are scaled with it, so a swarm seven times the size arrives
-    /// with seven times the honey in its crops.
-    public var foundingWorkers: Int = Hive.foundingWorkerCount
+    /// 164, which with the queen and two drones is ten thousand bees at
+    /// sixty to a bee: an ordinary swarm
+    /// (`FoundingSwarm.standard`). Until 2026-12-25 it was
+    /// `Hive.foundingWorkerCount`, 24, which is about 1,400 bees and smaller
+    /// than any swarm on record; Kyle's decision that day was to start at a
+    /// real size and let the player pick among real sizes. The stores and
+    /// the first comb a colony is given are scaled with it, so a swarm seven
+    /// times the size arrives with seven times the honey in its crops.
+    ///
+    /// Measured at 400 colonies over two years (PLAN.md, 2026-12-25): 82%
+    /// alive from 24, 78% from 64, 77% from 164, 75% from 264. A real swarm
+    /// is a slightly harder two years than the handful the game used to
+    /// start with, all of it colonies absconding under predation, and
+    /// nothing was retuned to hide that.
+    ///
+    /// It does not touch a swarm that is followed, adopted or moved: those
+    /// bring their own bees. See `swarmProvisionWorkers`.
+    public var foundingWorkers: Int = FoundingSwarm.standard.workers
+
+    /// How many workers the founding stores and first comb are enough for,
+    /// when a swarm from off the map founds a colony. Nought is "whatever
+    /// its size".
+    ///
+    /// 24 is the founding colony's own rate, every bee bringing what each of
+    /// the first twenty-four did, so an ordinary swarm arrives with seven
+    /// times the honey and seven times the comb. That much comb on the first
+    /// day is the compression: a real swarm draws it over weeks. It was
+    /// measured against less on 2026-12-25, at 167 workers, and kept. With a
+    /// garden, two years' survival does not move (74%, 74%, 76% and 72% of
+    /// 200 at 24, 64, 96 and nought). With no flowers photographed yet it does: 94%,
+    /// 85%, 84% and 73% of 100 alive at 120 days. The generous start is what
+    /// carries a new player to their first photograph.
+    public var foundingProvisionWorkers: Int = 24
+
+    /// How many workers' worth of `Hive.foundingStores` and
+    /// `Hive.foundingComb` a swarm of `workers` arrives to, when one
+    /// provision is enough for `per` of them. Never less than one provision,
+    /// which is what keeps a small swarm alive; `per` of nought is exactly
+    /// one, whatever the size.
+    public static func provision(forSwarmOf workers: Int, per: Int) -> Int {
+        let one = Hive.foundingWorkerCount
+        guard per > 0 else { return one }
+        return max(one, one * max(0, workers) / per)
+    }
+
+    /// How many workers the founding stores and first comb are enough for,
+    /// when a swarm is followed, adopted or moved. Nought is "whatever its
+    /// size", which is how it was until 2026-12-25.
+    ///
+    /// A swarm of this many or fewer arrives to `Hive.foundingStores` and
+    /// `Hive.foundingComb` exactly; a bigger one to proportionally more.
+    ///
+    /// It was fixed while colonies began as 24 workers and their first
+    /// swarm was about sixty. A colony founded from ten thousand bees throws
+    /// a swarm of about 150 in its eighth week, and on the fixed start that
+    /// swarm goes hungry: `beesim --follow`, 200 colonies, alive a year
+    /// after following the scouts' choice, 80% at the old size and 72% at
+    /// the new. 96 puts it back at 78% (nearest cavity 43% against 41%,
+    /// roomiest 74% against 71%). 64 makes following as safe as staying
+    /// (92% against 94%, measured at 167 workers), which it never was and
+    /// in nature is not.
+    public var swarmProvisionWorkers: Int = 96
+
+    /// The same for a whole colony that moves house, which leaves with every
+    /// adult and may gorge on its own stores first: never more than it had.
+    ///
+    /// Measured the same day, moving to the nearest cavity on day 30: 63%
+    /// alive a year later at the old founding size, 42% at the new with the
+    /// fixed start, and 56% at 64 (38% at 96, at 167 workers). A colony that moves has no
+    /// colony behind it and abandons its brood, so it needs more a bee than
+    /// a swarm does to come out where it used to.
+    public var moveProvisionWorkers: Int = 64
 
     /// Days of the colony's own upkeep a founding colony keeps back from
     /// building.
@@ -993,6 +1058,9 @@ extension SimulationConfig {
         combDecayRate = try read(.combDecayRate, defaults.combDecayRate)
         foundingCombCells = try read(.foundingCombCells, defaults.foundingCombCells)
         foundingWorkers = try read(.foundingWorkers, defaults.foundingWorkers)
+        swarmProvisionWorkers = try read(.swarmProvisionWorkers, defaults.swarmProvisionWorkers)
+        foundingProvisionWorkers = try read(.foundingProvisionWorkers, defaults.foundingProvisionWorkers)
+        moveProvisionWorkers = try read(.moveProvisionWorkers, defaults.moveProvisionWorkers)
         foundingReserveDays = try read(.foundingReserveDays, defaults.foundingReserveDays)
 
         // Consumption

@@ -52,6 +52,9 @@ struct SiteChooserView: View {
     /// selected: the bees choose, and the player may overrule them.
     var debate: SwarmDebate?
     var debateRounds = 0
+    /// How big the swarm is, when it comes from off the map and so is the
+    /// player's to say: beginning again after a collapse.
+    var swarm: Binding<FoundingSwarm>? = nil
     let onChoose: (SiteOption) -> Void
 
     @State private var selection: ChunkCoordinate?
@@ -111,6 +114,10 @@ struct SiteChooserView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     header
+
+                    if let swarm {
+                        FoundingSwarmPicker(selection: swarm)
+                    }
 
                     if nothingLarger {
                         Label(
