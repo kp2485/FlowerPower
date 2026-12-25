@@ -154,7 +154,10 @@ struct WorldView: View {
                         }
 
                         if let chunk = selectedChunk {
-                            NeighbourCard(chunk: chunk) { selectedChunk = nil }
+                            NeighbourCard(
+                                chunk: chunk,
+                                find: snapshot.terrain?.find(at: chunk.coordinate)
+                            ) { selectedChunk = nil }
                         }
                     } else {
                         // A colony with no terrain: a save from before the
@@ -297,6 +300,15 @@ private struct GroundHeader: View {
                 .foregroundStyle(Theme.honey)
                 .fixedSize(horizontal: false, vertical: true)
 
+            // Who the ground is sending: what lives here, what walks in from
+            // next door, and what is waiting where the foragers are.
+            if let roamers = terrain.roamersLine() {
+                Label(roamers, systemImage: "pawprint.fill")
+                    .font(.caption)
+                    .foregroundStyle(Theme.propolis)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
             // A tenth of the force is away, and the map is about to get
             // bigger. Under the header rather than over the map, because it
             // is a fact about the colony and not about the drawing.
@@ -316,6 +328,8 @@ private struct GroundHeader: View {
 private struct NeighbourCard: View {
 
     let chunk: Chunk
+    /// The photograph that put this ground on the map, if one did.
+    var find: MapFind?
     var onDismiss: () -> Void
 
     var body: some View {
@@ -332,7 +346,7 @@ private struct NeighbourCard: View {
                     .contentShape(Rectangle())
             }
 
-            Text(chunk.biome.displayName)
+            Text(groundLine)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
 
@@ -340,9 +354,33 @@ private struct NeighbourCard: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+
+            // What lives here is the other half of what the ground is.
+            if let hunters = chunk.biome.huntersLine {
+                Label(hunters, systemImage: "pawprint.fill")
+                    .font(.caption)
+                    .foregroundStyle(Theme.propolis)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            if let find {
+                Label(find.line, systemImage: "camera.fill")
+                    .font(.caption)
+                    .foregroundStyle(Theme.honey)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
+    }
+}
+
+private extension NeighbourCard {
+
+    /// "Prairie · North America", or just the ground for the seven at home.
+    var groundLine: String {
+        guard let whereabouts = chunk.biome.whereabouts else { return chunk.biome.displayName }
+        return "\(chunk.biome.displayName), as in \(whereabouts)"
     }
 }
 

@@ -289,7 +289,15 @@ public struct World: Codable, Equatable, Sendable {
         let biome = terrain.generator.biome(at: chunk)
         var planted = 0
 
-        for seed in terrain.generator.wildPatches(in: chunk, density: config.wildPatchDensity) {
+        // Ground a photograph found is planted more thickly than ground the
+        // foragers stumble on: see `SimulationConfig.foundGroundDensity`. A
+        // country with nothing growing wild in it at all stays that way.
+        var density = config.wildPatchDensity
+        if density > 0, let find = terrain.find(at: chunk), !find.flower.isEmpty {
+            density = max(density, config.foundGroundDensity)
+        }
+
+        for seed in terrain.generator.wildPatches(in: chunk, density: density) {
             // Nothing grows in the nest.
             guard seed.cell != HexCoordinate.origin else { continue }
 

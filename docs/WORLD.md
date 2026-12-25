@@ -186,6 +186,95 @@ churchyard is wasp country; a wet burrow is nosema country. `HiveLocationType`
 is untouched — the biome only decides *which* of the ten sites its features
 can roll, and the site does the rest with the constants it already has.
 
+### 4a. Far country, and who hunts where (2026-12-24)
+
+Built on the branch `living-world`. Two rules replace the last column of the
+table above, and seven more biomes join it by a door the generator does not
+have.
+
+**An animal is on its own ground and nowhere else.** The table above gave
+each biome "a subset of the roster", and the engine read that as a tilt: a
+bear was 1.8 times as likely on the heath and 0.6 times as likely anywhere
+else, so a colony in a churchyard still met bears. Now
+`Biome.predatorMultiplier(for:)` is the animal's figure on ground that names
+it and **zero** on ground that does not, with one exception: eight animals
+are everywhere a honeybee is (`Predator.isCosmopolitan`: wasps, robber bees,
+ants, wax moths, mice, crab spiders, dragonflies, and people) and are 0.6 on
+ground that does not name them. English ground has no bear, no skunk, no
+raccoon, no opossum, no honey badger, no bee-eater and no hive beetle; those
+are waiting in the far country.
+
+| Ground at home | Hunting there |
+|---|---|
+| Meadow | crab spider, toad, ants |
+| Hedgerow | shrike, hornet, wasp, mouse |
+| Woodland | woodpecker, honey buzzard, mouse, wax moths, hornet |
+| Riverbank | dragonfly, toad, mouse |
+| Farmland | robber bees, people, ants |
+| Village | wasp, people, robber bees, woodpecker |
+| Heath | shrike, crab spider, ants, dragonfly |
+
+**Animals walk.** `Wildlife` (Systems) is worked out once a day. A nest
+predator is at its full figure on the nest's own ground, and at half of it
+(`rangingShare`) if its ground is known country within `Predator.rangeMetres`
+of the nest: a bear, a honey badger and a hive beetle 8 km, a raccoon 3 km,
+a skunk and an opossum 2.5 km, a hornet and a woodpecker 2 km. The half is a
+judgement, and the distances are the order of magnitude of each animal's
+nightly or foraging range, not a measurement. A field predator — the ones
+that take foragers on flowers — is weighted by where the recruited foragers
+actually are, so a colony working a prairie two kilometres off loses
+foragers to prairie mantises and a colony that stays home does not.
+
+**Seven grounds from somewhere else.** `Biome.native` is the seven above,
+and the generator draws only those. The others arrive with a photograph:
+
+| Ground | As in | What grows there | Cavities | Hunting there |
+|---|---|---|---|---|
+| Prairie | North America | coneflower, goldenrod, Michaelmas daisy, sunflower | old sett, bank burrow, hollow trunk, bee box | skunk, raccoon, opossum, praying mantis, hive beetles, bear |
+| Garrigue | the Mediterranean | lavender, rosemary, wild thyme, borage, viper's bugloss, thistle | rock cleft, outcrop, hollow trunk | bee-eater, hornet, praying mantis, shrike, ants, crab spider |
+| Savanna | southern Africa | sweet thorn, aloe | dry mound, hollow trunk, rock cleft | honey badger, hive beetles, bee-eater, ants, people |
+| Taiga | the northern forest | fireweed, pussy willow, bramble, heather | hollow trunk, fallen trunk, outcrop | bear, woodpecker, mouse, honey buzzard |
+| Desert | the Sonoran desert | mesquite, prickly pear, phacelia | rock cleft, outcrop, dry mound | ants, toad, praying mantis, skunk, crab spider |
+| Rainforest | the tropics | coconut palm, coffee blossom | hollow trunk, fallen trunk | ants, wax moths, hornet, hive beetles, toad |
+| Bush | Australia | gum blossom, banksia | hollow trunk, fallen trunk, outcrop | toad, bee-eater, ants, hive beetles |
+
+Ten species are new and wild-only (`FarFlora`): they grow on that ground and
+are not in the field guide's thirty. Their traits are typical values for the
+plant, written from general knowledge and **not checked figure by figure**
+against the sources the thirty were. Several of these grounds flower in an
+English winter (rosemary, aloe, banksia, coconut), which is the reason to
+want one.
+
+**How a photograph brings one.** `Biome.homeGround(of:)` says where a plant
+is from: by species where the catalogue knows it (a coneflower is a prairie
+plant however many English borders it is in), by genus and then family for
+anything the classifier names that the catalogue does not (a cactus is
+desert; a protea or a eucalypt is bush). When a flower is photographed onto
+the map and no country within flying range is that ground,
+`Terrain.find(_:from:on:)` picks the nearest *rumoured* parish that holds no
+wild colony or swarm — preferring one the fields already drew as that ground
+— and the scouts find it: it is discovered, planted (at
+`foundGroundDensity`, 0.5, against the 0.15 the fields are planted at:
+three stands on a prairie instead of one),
+named in the almanac and announced on the capture screen. If the ground is
+far country, or no rumoured parish of that kind is near, the parish is
+*transplanted*: a `GroundFind` records it in absolute coordinates and the
+generator answers with that biome there for the rest of the save. Once per
+kind of ground: a second coneflower brings nothing. A flower registered with
+an explicit distance (a test, or `beesim` without `--world`) is not on the
+map and brings nothing; `photographsFindGround = false` turns it off
+altogether.
+
+It asks for no permission and knows nothing about where the player is. The
+ground comes from what the plant *is*, not from where the phone was.
+
+**Where this compresses the truth.** A prairie does not appear a mile from a
+Kentish village because somebody photographed a coneflower; the map is a
+collection, the way the garden is. A parish is one biome. Wild colonies on
+far ground live and die by the tables of the nearest ground at home
+(`Biome.fateAnalogue`), because those tables were measured by `beesim` and
+far country has not been.
+
 ## 5. Generation
 
 Three noise fields, each a smooth value-noise function of cell position seeded
@@ -963,6 +1052,16 @@ shows nothing of it; the widget, at most, a direction the foragers are flying.
 - Whether a followed swarm should keep the calendar. It does as built, and
   section 11 has what that costs a swarm that leaves in June. The alternative
   is one argument to `followSwarm(toSiteAt:)`.
+- **Whether the roster at home is now too gentle.** With every animal on its
+  own ground, English country has a third fewer attacks than it had and two
+  years' survival is up from 78% to 81% (section 4a; PLAN.md, 2026-12-24).
+  Nothing was retuned. `biomeThreatScale` and the home tables are the
+  levers, and the honest alternative is to leave it: an English wood *is*
+  gentler than a savanna.
+- **Whether a photograph of a plant from home should bring ground from
+  home.** It does as built — clover finds a meadow if none is in range — and
+  measured it does not make the game easier. Restricting it to far country
+  is one line in `Simulation.findHomeGround`.
 - ~~The predator roster's nationality.~~ Decided 2026-09-24: assigned to
   biomes, and the game is nowhere in particular — it no longer knows where
   the player is, since location was removed. PLAN.md section 3 has the

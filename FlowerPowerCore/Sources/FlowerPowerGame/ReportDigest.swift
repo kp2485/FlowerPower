@@ -93,6 +93,9 @@ public extension SimEvent {
              .wildColonySwarmed:
             return .colony
 
+        case .groundFound:
+            return .forage
+
         case .attacked, .attackRepelled, .raidSucceeded, .threatBegan,
              .threatEnded:
             return .defence
@@ -141,6 +144,7 @@ public extension SimEvent {
         case .swarmSettled: return DigestPhrase("swarm settled", "swarms settled")
         case .wildColonyLost: return DigestPhrase("wild colony lost", "wild colonies lost")
         case .wildColonySwarmed: return DigestPhrase("wild swarm", "wild swarms")
+        case .groundFound: return DigestPhrase("new ground found", "new grounds found")
         case .wildColonyFaltered: return DigestPhrase("wild colony quiet", "wild colonies quiet")
         case .wildColonyRecovered: return DigestPhrase("wild colony recovered", "wild colonies recovered")
         case .absconded: return DigestPhrase("absconding", "abscondings")

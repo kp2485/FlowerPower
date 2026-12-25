@@ -31,6 +31,9 @@ enum Following {
         case nearest = "nearest site"
         /// The roomiest cavity on offer, nearest if several are.
         case roomiest = "roomiest site"
+        /// Wherever the swarm's own scouts agreed to go: see `SwarmDebate`.
+        /// The colonies counted are the swarms that did agree.
+        case scouts = "the scouts' choice"
         /// The nearest, but arriving the next spring instead of today. Not
         /// something the game does: the same move with the calendar taken
         /// out, so the cost of the season can be told from the cost of the
@@ -186,6 +189,12 @@ enum Following {
             run(.roomiest, parent.followingSwarm(
                 toSiteAt: roomiest.chunk, startingAt: start, seed: followSeed
             ), distance: roomiest.distanceMetres)
+        }
+        if let chosen = parent.world.lastSwarm?.debate?.chosen,
+           let option = options.first(where: { $0.chunk == chosen }) {
+            run(.scouts, parent.followingSwarm(
+                toSiteAt: option.chunk, startingAt: start, seed: followSeed
+            ), distance: option.distanceMetres)
         }
         if var moved = early, let nearest = moved.siteOptions().first,
            moved.abscond(to: nearest.chunk) {

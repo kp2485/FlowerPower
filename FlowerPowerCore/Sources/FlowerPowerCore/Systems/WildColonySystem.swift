@@ -311,6 +311,15 @@ extension World {
         }
         guard !candidates.isEmpty else { return nil }
 
+        // Where its scouts agreed to go, if they agreed and nothing has
+        // moved in since: see `SwarmDebate`. A swarm that could not agree,
+        // or whose cavity has been taken, or that left before swarms argued,
+        // goes by the draw as it always did.
+        let agreed = swarm.debate?.chosen.flatMap { chunk -> Terrain.Cavity? in
+            guard chunk != taken else { return nil }
+            return freeCavities(known: nil, within: Self.swarmRings).first { $0.chunk == chunk }
+        }
+
         // Drawn from the swarm itself — the day it left and whose it was —
         // rather than from anything the map is keeping count of, so that
         // where a swarm goes does not depend on what else has been recorded.
@@ -318,7 +327,7 @@ extension World {
             seed: terrain.seed, salt: Self.settlingSalt,
             q: swarm.day, r: swarm.queenNumber ?? 0
         )
-        let chosen = candidates[Int(draw % UInt64(candidates.count))]
+        let chosen = agreed ?? candidates[Int(draw % UInt64(candidates.count))]
 
         discover(chosen.chunk, ids: &ids, config: config, on: day, at: date)
 

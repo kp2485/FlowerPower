@@ -38,9 +38,17 @@ public struct WorldGenerator: Equatable, Sendable {
     /// save draws exactly the map it always drew. See `Terrain.recentre(on:)`.
     public let origin: ChunkCoordinate
 
-    public init(seed: UInt64, origin: ChunkCoordinate = .origin) {
+    /// Ground that is not what the fields say it is, because a photograph
+    /// put it there. See `GroundFind`. Empty for every map before
+    /// 2026-12-24 and for every map nobody has photographed anything
+    /// far-fetched on, and then the generator is exactly the function of the
+    /// seed it always was.
+    public let finds: [GroundFind]
+
+    public init(seed: UInt64, origin: ChunkCoordinate = .origin, finds: [GroundFind] = []) {
         self.seed = seed
         self.origin = origin
+        self.finds = finds
     }
 
     /// A parish in the country's own terms rather than the nest's.
@@ -158,6 +166,17 @@ public struct WorldGenerator: Equatable, Sendable {
     /// Wet-and-closed is deliberately not modelled: there is no fen woodland
     /// in the catalogue, so it reads as riverbank, which has the willow in it.
     public func biome(at chunk: ChunkCoordinate) -> Biome {
+        if !finds.isEmpty {
+            let place = absolute(chunk)
+            for find in finds where find.transplanted && find.place == place {
+                return find.biome
+            }
+        }
+        return fieldBiome(at: chunk)
+    }
+
+    /// What the fields alone say, whatever has been photographed since.
+    func fieldBiome(at chunk: ChunkCoordinate) -> Biome {
         let settlement = self.settlement(at: chunk)
         let wetness = self.wetness(at: chunk)
         let openness = self.openness(at: chunk)
@@ -457,7 +476,7 @@ public struct WorldGenerator: Equatable, Sendable {
     /// - Parameter place: an absolute coordinate.
     func isFirstOfItsName(_ biome: Biome, atAbsolute place: ChunkCoordinate) -> Bool {
         // Asked in the country's own coordinates from here on.
-        let country = origin == .origin ? self : WorldGenerator(seed: seed)
+        let country = origin == .origin && finds.isEmpty ? self : WorldGenerator(seed: seed)
         let nounCount = Self.nouns(for: biome).count
         let secondSalt: UInt64 = biome == .village ? 13 : 12
         let secondCount = biome == .village ? Self.places.count : Self.qualifiers.count
@@ -502,7 +521,7 @@ public struct WorldGenerator: Equatable, Sendable {
     /// - Parameter place: an absolute coordinate.
     /// - Returns: an index into the second list for this kind of ground.
     func secondName(for biome: Biome, atAbsolute place: ChunkCoordinate, depth: Int) -> Int {
-        let country = origin == .origin ? self : WorldGenerator(seed: seed)
+        let country = origin == .origin && finds.isEmpty ? self : WorldGenerator(seed: seed)
         let nounCount = Self.nouns(for: biome).count
         let noun = Self.index(seed: seed, salt: 11, coordinate: place, count: nounCount)
         let choices = Self.secondChoices(seed: seed, biome: biome, at: place)
@@ -578,6 +597,16 @@ public struct WorldGenerator: Equatable, Sendable {
         case .farmland: return ["Field", "Furlong", "Acres", "Tilth", "Stubble"]
         case .village: return ["Churchyard", "Green", "Gardens", "Almshouses", "Lime Walk"]
         case .heath: return ["Bank", "Moor", "Heath", "Down", "Tops"]
+        // The far country keeps the map's plain qualifiers — "Long", "Stony",
+        // "Fox" — and takes its own word for the ground: Long Coulee, Stony
+        // Wash, Black Spruces.
+        case .prairie: return ["Prairie", "Coulee", "Swale", "Bluestem", "Draw"]
+        case .garrigue: return ["Garrigue", "Terraces", "Maquis", "Hillside", "Scrub"]
+        case .savanna: return ["Thornveld", "Bushveld", "Kopje", "Pan", "Savanna"]
+        case .taiga: return ["Spruces", "Burn", "Muskeg", "Birches", "Taiga"]
+        case .desert: return ["Wash", "Mesa", "Arroyo", "Flats", "Bajada"]
+        case .rainforest: return ["Canopy", "Clearing", "Creek", "Ridge", "Rainforest"]
+        case .bush: return ["Gully", "Mallee", "Bush", "Ridge", "Scrub"]
         }
     }
 }

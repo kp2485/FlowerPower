@@ -525,7 +525,7 @@ public struct CombLayout: Equatable, Sendable {
         guard cells > 0 else { return "" }
         // By weight, as everywhere else, and the cells as the sixty each one
         // drawn here stands for.
-        let total = amount.asWeight
+        let total = amount.asWeight(of: kind)
         return cells == 1
             ? "The nest holds \(total) of it, all in the cells this one stands for."
             : "The nest holds \(total) across \(cells.asBees) cells; the colony "

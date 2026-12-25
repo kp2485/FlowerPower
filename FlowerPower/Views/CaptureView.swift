@@ -549,6 +549,48 @@ private struct SpecialFindBanner: View {
     }
 }
 
+/// The ground a photograph brought onto the map, said once, where the
+/// photograph is. See `GroundFind`: every plant is from somewhere, and the
+/// first of a kind of country the map has not got puts some of it there.
+private struct GroundFoundBanner: View {
+
+    let find: MapFind
+    let revealed: Bool
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            // The colour it has on the map, so the banner and the new
+            // hexagons on the World tab are recognisably the same thing.
+            Image(systemName: "hexagon.fill")
+                .font(.title)
+                .foregroundStyle(Theme.colour(for: find.biome))
+                .symbolEffect(.bounce, value: revealed)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("New ground: \(find.placeName)")
+                    .font(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(find.announcement)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let hunters = find.biome.huntersLine {
+                    Label(hunters, systemImage: "pawprint.fill")
+                        .font(.footnote)
+                        .foregroundStyle(Theme.propolis)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding()
+        .background(Theme.colour(for: find.biome).opacity(0.18), in: .rect(cornerRadius: 14))
+        .scaleEffect(revealed ? 1 : 0.85)
+        .opacity(revealed ? 1 : 0)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 private struct ResultView: View {
 
     let result: CaptureView.CaptureResult
@@ -576,6 +618,16 @@ private struct ResultView: View {
         return species.isKeystone || species.rarity == .rare
     }
 
+    /// Ground this photograph has just put on the map: the newest find, if
+    /// it is today's and it is this flower's.
+    private var groundFound: MapFind? {
+        guard let species = corrected ?? result.identification.species,
+              let find = store.snapshot.terrain?.finds.last,
+              find.day == store.snapshot.day, find.flower == species.commonName
+        else { return nil }
+        return find
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
@@ -599,6 +651,10 @@ private struct ResultView: View {
 
                 if isSpecialFind, let species = result.identification.species {
                     SpecialFindBanner(species: species, revealed: revealed)
+                }
+
+                if let groundFound {
+                    GroundFoundBanner(find: groundFound, revealed: revealed)
                 }
 
                 if let species = corrected ?? result.identification.species {

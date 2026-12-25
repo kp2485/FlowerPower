@@ -82,7 +82,7 @@ public struct Simulation: Codable, Equatable, Sendable {
         let clock = ground?.clock ?? SimClock(epoch: date)
         let foundingDay = clock.day
 
-        var hive = Hive.newColony(at: location, ids: &ids)
+        var hive = Hive.newColony(at: location, ids: &ids, workerCount: config.foundingWorkers)
         if let ground, ground.combLeft > 0 {
             // Somebody lived here before and left their comb. Drawn comb is
             // the dearest thing a swarm has to make, and finding it made is
@@ -381,7 +381,46 @@ public struct Simulation: Codable, Equatable, Sendable {
 
         if let placement { clearWildPatch(at: placement) }
         world.patches.append(patch)
+        // A caller that names a distance is not planting on the map — it is
+        // a test, or `beesim` with the country switched off — and a flower
+        // that is not on the map says nothing about the map.
+        if distanceMetres == nil { findHomeGround(of: species, at: takenAt) }
         return patch
+    }
+
+    // MARK: The ground a photograph brings
+
+    /// Puts a plant's own country on the map, if the map does not have it.
+    ///
+    /// Called for every photograph, when it is registered and again when it
+    /// is named, so a flower identified a minute after it was planted brings
+    /// its ground then. Nothing happens for a plant nobody could place, for
+    /// one whose ground the colony already knows, or on a colony with no map.
+    /// See `GroundFind`, and `Biome.homeGround(of:)` for where plants are from.
+    ///
+    /// - Returns: what was found, or nil.
+    @discardableResult
+    public mutating func findHomeGround(of species: FlowerSpecies?, at date: Date) -> GroundFind? {
+        guard config.photographsFindGround,
+              let species, var terrain = world.terrain,
+              let biome = Biome.homeGround(of: species),
+              let chunk = terrain.find(biome, from: species.commonName, on: clock.day),
+              let find = terrain.finds.last
+        else { return nil }
+
+        world.terrain = terrain
+        // Discovering it is what plants it: the wild stands of the new
+        // ground, in the cells the generator gives them.
+        world.discover(chunk, ids: &ids, config: config, on: clock.day, at: date)
+
+        world.almanac.chronicle(
+            [.groundFound(
+                biome: biome, place: terrain.generator.chunk(at: chunk).name,
+                flower: species.commonName
+            )],
+            day: clock.day, honey: world.hive.resources[.honey], lineage: world.lineage
+        )
+        return find
     }
 
     /// A flower from the previous colony, as it was.
@@ -650,6 +689,12 @@ public struct Simulation: Codable, Equatable, Sendable {
         replacement.remainingPollen = max(0, replacement.pollenCapacity - workedPollen)
 
         world.patches[index] = replacement
+
+        // Only a flower the player photographed: a gift is somebody else's
+        // garden, and a wild stand is already where it grows.
+        if replacement.origin == .photographed, replacement.cell != nil {
+            findHomeGround(of: species, at: existing.discoveredAt)
+        }
     }
 
     /// Pins a bee to a job, as the design doc's job sliders require.
@@ -1062,6 +1107,7 @@ public struct Simulation: Codable, Equatable, Sendable {
             honeyCarried: carried,
             queenNumber: departingNumber
         )
+        world.holdSwarmDebate()
 
         world.almanac.chronicle(
             [.colonyDivided(beesLeft: workers.count + 1)], day: clock.day,
@@ -1391,6 +1437,27 @@ public struct Simulation: Codable, Equatable, Sendable {
     /// - Returns: whether such a world was found.
     @discardableResult
     public mutating func setTerrainBiome(_ biome: Biome) -> Bool {
+        // Far country is in no seed: the generator never draws it. So the
+        // nest's own parish is made into it, on the country the colony has,
+        // exactly as a photograph makes one of a parish further off.
+        if biome.isFarCountry {
+            let seed = world.terrain?.seed ?? Self.terrainSeed(from: 0)
+            if world.terrain == nil { world.terrain = Terrain(seed: seed) }
+            guard var terrain = world.terrain else { return false }
+            let place = terrain.generator.absolute(terrain.home)
+            terrain.finds.removeAll { $0.place == place }
+            terrain.finds.append(GroundFind(
+                place: place, biome: biome, flower: "", day: clock.day, transplanted: true
+            ))
+            world.terrain = terrain
+            setTerrainSeed(seed)
+            return true
+        }
+        // And asked for ground at home, the nest is on ground at home.
+        if let terrain = world.terrain {
+            let place = terrain.generator.absolute(terrain.home)
+            world.terrain?.finds.removeAll { $0.place == place }
+        }
         let start = world.terrain?.seed ?? Self.terrainSeed(from: 0)
         guard let found = WorldGenerator.seed(producing: biome, from: start) else { return false }
         setTerrainSeed(found)

@@ -200,6 +200,10 @@ struct ScoutingTests {
             photoLocalIdentifier: "mine", species: FlowerCatalogue.heather,
             confidence: 0.9, takenAt: epoch
         )
+        // Heather is a heath plant, and photographing it finds some heath —
+        // with heather growing wild on it, which *is* somewhere to be
+        // pointed at. This is about the one in the garden.
+        simulation.world.removeWildPatches()
 
         let snapshot = simulation.snapshot()
         let august = Date(timeIntervalSince1970: 1_692_000_000)

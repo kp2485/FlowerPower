@@ -1864,6 +1864,207 @@ outlasting the test's ten-second wait for the tab bar. That is a guess.
   extracted English keys. Stale, and harmless until there is a second
   language.
 
+### 2026-12-24 — a living world: who hunts where, ground from a photograph, a swarm that argues, stores weighed
+
+On the branch `living-world`, cut from `main` at `58938bf`. **Not committed.**
+Kyle's brief, after the list of what was next: "lets do it all, there should
+be different biomes with different predators, maybe taking a pic of a flower
+from a different biome adds that biome to the map procedurally?" Five things
+were on that list and this is all five plus his two. Unlike the last entry
+this one **does change the engine**, and `beesim` was run before and after.
+
+**1. An animal is on its own ground.** The biome table used to tilt the
+roster: a bear was more likely on the heath and less likely elsewhere, so a
+colony in a churchyard still met bears, skunks and honey badgers. Now
+`Biome.predatorMultiplier(for:)` is zero for an animal the ground does not
+name, except the eight that are everywhere a honeybee is
+(`Predator.isCosmopolitan`: wasps, robber bees, ants, wax moths, mice, crab
+spiders, dragonflies, people), which are 0.6. English ground has no bear, no
+skunk, no raccoon, no opossum, no honey badger, no bee-eater and no hive
+beetle. `Wildlife` (Systems) is worked out once a day: a nest predator is at
+full strength on the nest's own ground and at half from known ground within
+its range (a bear 8 km, a skunk 2.5 km), and a field predator is weighted by
+where the recruited foragers actually are. `docs/WORLD.md` section 4a has
+the tables.
+
+**2. Seven grounds from somewhere else**, each with its own flowers,
+cavities and animals: prairie (skunk, raccoon, opossum, bear), garrigue
+(bee-eater, hornet, mantis), savanna (honey badger, hive beetles), taiga
+(bear, woodpecker), desert (ants, toad), rainforest (ants, wax moths, hive
+beetles) and bush (cane toad, bee-eater). The generator never draws them.
+Ten wild-only species grow on them (`FarFlora`), and two cavities are new: a
+hollow trunk and a fallen one, where the tree is no oak.
+
+**3. A photograph brings its ground.** `Biome.homeGround(of:)` says where a
+plant is from, by species, then genus, then family, so it works for anything
+the classifier can name. Photograph one onto the map when no country in
+flying range is that ground, and the scouts find some: the nearest rumoured
+parish becomes known, planted and named, the almanac records it, and the
+capture screen says "New ground: Hollow Flats". If the fields did not
+already draw that ground nearby, the parish is transplanted and a
+`GroundFind` remembers it for the rest of the save. Once per kind of ground.
+It asks for no permission and reads nothing about where the phone is: the
+ground comes from what the plant is. A coneflower brings a prairie, lavender
+a garrigue, phacelia a desert (it is a Sonoran plant, whatever field margin
+it was sown in).
+
+**4. The swarm argues.** A departed swarm used to wait, silently, for the
+player to pick a cavity. Now its scouts hold the debate Lindauer watched in
+1951 and Seeley took apart from 1999: `SwarmDebate` (Model) runs it when the
+swarm leaves, over the same cavities the chooser offers, and stores every
+round. Scouts find cavities (nearer ones sooner), dance for them in
+proportion to quality, win over the uncommitted, tire, and butt the heads of
+scouts dancing for somewhere else; the first cavity with a quorum at it
+wins. Ten rounds a flying day from eight in the morning, so the app shows it
+unfolding: "19 are dancing for the Church Wall. 30 more and the swarm goes",
+and later "2 days and 7 hours of dancing … It was the best cavity in reach."
+The chooser shows the tally as bars toward the quorum and starts on the
+scouts' choice; the player may overrule them and is told they are. A swarm
+let go settles where its scouts chose.
+
+**5. Each store weighed as itself.** The last entry left pollen, water,
+propolis and royal jelly at honey's 40 g a unit and said so. Now
+`ColonyScale.gramsPerUnit(of:config:)`: honey 40 g (derived, as before),
+nectar 32 g, water 48 g and pollen 15 g from the load a forager carries (the
+engine's forager brings `nectarPerForager` units a trip and she is sixty
+bees with 40 mg of nectar, 25 mg of water or 15 mg of pollen each), bee
+bread about 26 g from what goes into it, wax 40 g. **Propolis (5 g) and
+royal jelly (1 g) are estimates**, set so a nest shows grams of each, and
+the Stores page says so.
+
+**6. The size of a founding swarm** is now a setting
+(`SimulationConfig.foundingWorkers`, stores and first comb scaled with it),
+so it can be measured. It ships unchanged at 24, which is 1,440 bees: a
+small cast swarm. A mature colony here is already the real size, since the
+sixty-to-one scale puts the median peak at about 40,000 and the winter
+cluster at about 26,000; what is small is the *start*. See the sweep below.
+
+Also: going with a swarm is now asked twice ("Go with the swarm?"). Found by
+doing it by accident: "Settle Here" in the chooser stands exactly where
+"Follow the Swarm" stood a moment before, so a double tap left the colony.
+
+**Measured.** `beesim`, release build, `--days 720 --patches 9 --restock 45`.
+World on, 200 colonies, run twice with identical output:
+
+| | survived | attacks per colony | queens lost to predators | nectar in | swarms | parishes known |
+|---|---|---|---|---|---|---|
+| before (`main`) | 78% (155) | 50 | 0.29 | 15,157 | 3.39 | 11.1 |
+| now | 81% (162) | 33 | 0.22 | 15,140 | 3.29 | 12.4 |
+| now, photographs bringing nothing | 83% (166) | 33 | — | 16,128 | 3.55 | 9.7 |
+
+World off, 100 colonies: 78% before, 86% now. A third fewer attacks is the
+whole of it: the animals that used to turn up at 0.6 on ground that is not
+theirs no longer turn up. Three points on 200 colonies is inside the noise
+(about ±3), eight on 100 is at its edge (about ±4); the direction is real
+and the size is not established. **Nothing was retuned.** Ground brought by
+photographs does not make the game easier: two points and six per cent of
+the nectar *down*, both inside the noise, which fits foragers being drawn to
+stands two kilometres out.
+
+A colony founded on each ground (`--world --biome`, 100 colonies):
+
+| founded on | survived | attacks per colony | repelled | nectar in |
+|---|---|---|---|---|
+| Meadow (home) | 83% | 39 | 34% | 15,678 |
+| Woodland (home) | 82% | 29 | 41% | 15,674 |
+| Prairie | 78% | 52 | 57% | 14,342 |
+| Garrigue | 79% | 43 | 28% | 13,778 |
+| Savanna | 68% | 35 | 29% | 13,090 |
+| Taiga | 72% | 26 | 32% | 13,995 |
+| Desert | 89% | 46 | 45% | 15,163 |
+| Rainforest | 85% | 36 | 51% | 15,395 |
+| Bush | 85% | 36 | 40% | 15,339 |
+
+Savanna and taiga are the hard ones, and it is the honey badger and the bear
+that make them so: fewer attacks than a meadow, and far fewer turned away. A
+hundred colonies is ±4 or so, so the middle of this table is not an order.
+
+The scouts, over 400 worlds: they agree in 92% (Lindauer saw two swarms in
+nineteen fail), in a median of 27 rounds (under three flying days) and 45 at
+the ninetieth percentile; when they agree it is on a cavity of the best
+quality on offer 98% of the time. `beesim --follow`, 200 swarms, each choice
+played for a year:
+
+| choice | alive in a year | median peak |
+|---|---|---|
+| stay with the old colony | 91% | 649 |
+| the nearest cavity | 41% | 226 |
+| the roomiest cavity | 71% | 348 |
+| **the scouts' choice** (168 that agreed) | **80%** | 360 |
+
+So the bees choose better than either rule a player could follow, which is
+the finding the biology is famous for, and it came out of the model without
+being asked for: nothing in `SwarmDebate` knows what survival is.
+
+The founding swarm (`--set foundingWorkers=N`, world on, 100 colonies):
+
+| founding workers | as real bees | alive at two years | median peak | winter cluster | swarms cast |
+|---|---|---|---|---|---|
+| **24** (as shipped) | 1,400 | 81% | 687 | 439 | 3.4 |
+| 48 | 2,900 | 78% | 812 | 462 | 5.3 |
+| 96 | 5,800 | 77% | 898 | 459 | 5.5 |
+| 168 | 10,000 | 82% | 919 | 503 | 5.9 |
+
+A real prime swarm is about ten thousand bees, which is the last row. It
+does not make the game easier or harder: 77 to 82 of a hundred is inside
+what a hundred colonies can tell apart. What it changes is the first
+summer — the colony peaks a third bigger and casts nearly twice the swarms,
+because it reaches a crowded nest in its first year instead of its second.
+**The default stays at 24.** Starting at real size is honest biology and a
+different game (a swarm decision in the first few weeks, less of the slow
+build from a handful), so it is Kyle's call and one setting,
+`foundingWorkers`, when he makes it.
+
+**Sources, and where it is compressed.**
+
+- The debate is Lindauer 1955; Seeley & Morse 1978 for what a scout wants
+  (about 40 litres, a small entrance facing south, off the ground); Seeley &
+  Buhrman 1999 and 2001 for the dances and the best-of-N result; Seeley &
+  Visscher 2004 for the quorum being sensed *at the cavity* and not on the
+  cluster; Seeley et al., Science 2012, for the stop signal. From memory of
+  the literature, not re-read today.
+- **The rates are set, not measured**: a quorum at 30% of the scouts, four
+  scouts in a hundred bees, recruitment 0.80, retirement 0.70, stop signal
+  0.60. They were chosen so that the outcome resembles the published one
+  (usually the best site, in hours to days, occasionally no agreement). A
+  real quorum is ten to twenty bees *seen at the entrance at once*; the
+  model's 49 is the whole committed corps, a different count of the same
+  thing.
+- **A real swarm that agrees, goes.** Here it agrees and then waits for the
+  player, for as long as the offer lasts.
+- **A prairie does not appear a mile from a Kentish village.** The map is a
+  collection, the way the garden is.
+- **Ranges and the half-rate for ranging animals are judgement**, to the
+  order of magnitude of each animal's nightly range.
+- **The ten far species' traits were written from general knowledge** and
+  not checked figure by figure as the thirty were.
+- **Wild colonies on far ground live and die by an English ground's
+  tables** (`Biome.fateAnalogue`), because those were measured and far
+  ground has not been.
+- **A founding swarm of 1,440 bees is small.** A prime swarm is ten to
+  twelve thousand. The sweep above is what changing that costs.
+
+**What is not known.**
+
+- **Seen in a simulator only**, light mode, ordinary text size: the Colony
+  screen (still one screen), the swarm card mid-debate and decided, the
+  chooser with the tally, the confirmation, the World tab's "About today"
+  line and a far parish's card, the Stores page, and a photograph bringing
+  ground: the simulator's own stock photo of an ice plant was named
+  *Lampranthus* by the classifier and brought "Alder Kopje", a savanna
+  parish 2.2 km off, with its honey badgers. (The first try brought
+  nothing, because no table knew an ice plant; the family and fourteen Cape
+  genera are in `HomeGround` now. There will be more plants like that.)
+- **Not looked at:** the watch and widgets (they build), dark mode, large
+  text, VoiceOver beyond the labels being present, a debate that fails, and
+  overruling the scouts.
+- **Not on a phone.** The device build compiles and signs; the iPhone was
+  not connected.
+- **The full test suite** passes: 896 tests, no failures (172 XCTest, and
+  267 and 457 in the two Swift Testing runs), on the engine as it stands.
+  The app's own unit tests (`xcodebuild test`) were not run; the phone
+  app, the watch app and a signed device build all compile.
+
 ## 3. What is next
 
 ### Immediately, and only on a Mac

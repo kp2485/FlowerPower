@@ -300,6 +300,9 @@ public struct Almanac: Codable, Equatable, Sendable {
                 // written rather than the second being swallowed as a repeat.
                 write(.colony, "A first for the colony: \(milestone.title.lowercased()).",
                       day: day)
+            case .groundFound(let biome, let place, let flower):
+                write(.forage, "A photograph of \(flower.lowercased()) brings "
+                      + "\(biome.displayName.lowercased()) onto the map: \(place).", day: day)
             default:
                 break
             }

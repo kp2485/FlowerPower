@@ -36,12 +36,15 @@ extension SimulationConfig {
         case "flowThresholdPerBee": flowThresholdPerBee = value
         case "dearthThresholdPerBee": dearthThresholdPerBee = value
         case "sharedPatchYield": sharedPatchYield = value
+        case "foundingWorkers": foundingWorkers = Int(value)
         case "patchFreshDays": patchFreshDays = Int(value)
         case "patchFadeDays": patchFadeDays = Int(value)
 
         // The country
         case "wildPatchYield": wildPatchYield = value
         case "wildPatchDensity": wildPatchDensity = value
+        case "photographsFindGround": photographsFindGround = value != 0
+        case "foundGroundDensity": foundGroundDensity = value
         case "biomeThreatScale": biomeThreatScale = value
         case "scoutShare": scoutShare = value
         case "scoutDays": scoutDays = Int(value)

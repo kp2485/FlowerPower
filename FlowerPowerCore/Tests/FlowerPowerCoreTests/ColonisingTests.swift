@@ -120,7 +120,12 @@ struct ColonisingTests {
                 }
             }
         }
-        #expect(seen == Set(SiteFeature.allCases))
+        // Every kind the ground at home has. The far country's two — a
+        // hollow trunk and a fallen one, where the tree is no oak — are in
+        // no generated parish.
+        let atHome = Set(Biome.native.flatMap(\.siteFeatures))
+        #expect(seen == atHome)
+        #expect(Set(Biome.allCases.flatMap(\.siteFeatures)) == Set(SiteFeature.allCases))
     }
 
     // MARK: - The country does not move
@@ -460,7 +465,12 @@ struct ColonisingTests {
     /// commit before this one eleven of eleven were dead inside thirty days;
     /// every test of following asked what the new colony *had* and none
     /// asked whether it lived. See `Simulation.newGame(fromSwarm:)`.
-    @Test("A followed swarm is still alive a month later", arguments: [1000, 1001, 1003] as [UInt64])
+    ///
+    /// Seeds whose colony swarms inside two hundred days. 1000 was one until
+    /// 2026-12-24, when its nine photographs began bringing their ground
+    /// with them and its year went differently; 1001 to 1008 all still
+    /// swarm, and all eight followed swarms live.
+    @Test("A followed swarm is still alive a month later", arguments: [1001, 1002, 1003] as [UInt64])
     func followedSwarmLives(seed: UInt64) throws {
         var parent = Simulation.newGame(
             at: HiveLocation(type: .livingTreeCavity), startingAt: epoch, seed: seed

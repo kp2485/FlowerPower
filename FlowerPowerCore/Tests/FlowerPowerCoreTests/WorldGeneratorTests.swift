@@ -107,8 +107,10 @@ struct WorldGeneratorTests {
                 found.insert(generator.biome(at: ChunkCoordinate(q: q, r: r)))
             }
         }
-        #expect(found.count == Biome.allCases.count,
-                "missing: \(Biome.allCases.filter { !found.contains($0) })")
+        // The seven the generator draws. Far country is never drawn: it
+        // arrives with a photograph. See `LivingWorldTests`.
+        #expect(found == Set(Biome.native),
+                "missing: \(Biome.native.filter { !found.contains($0) })")
     }
 
     @Test("Every biome says something, and every flower in it is real")
@@ -134,7 +136,10 @@ struct WorldGeneratorTests {
         // Not a rule the generator enforces — it is what the catalogue says,
         // and `WORLD.md` section 4 leans the whole village biome on it. If the
         // catalogue ever changes, the design should hear about it here.
-        for biome in Biome.allCases {
+        // Of the ground at home. The far country is another matter, and the
+        // reason to want some: rosemary on the garrigue, aloes on the
+        // savanna, banksia in the bush, palms in the rainforest.
+        for biome in Biome.native {
             let winter = biome.flowers.filter { $0.isInBloom(during: .winter) }
             if biome == .village {
                 #expect(!winter.isEmpty)

@@ -86,6 +86,42 @@ struct ColonyScaleTests {
         #expect(abs(hungrier - derived * 2) < 1e-9)
     }
 
+    @Test("Each store is weighed by its own measure")
+    func eachStore() {
+        // Honey by appetite; nectar, pollen and water by a forager's load.
+        #expect(ColonyScale.gramsPerUnit(of: .honey) == 40)
+        #expect(abs(ColonyScale.gramsPerUnit(of: .nectar) - 32) < 0.001)
+        #expect(abs(ColonyScale.gramsPerUnit(of: .pollen) - 15) < 0.001)
+        #expect(abs(ColonyScale.gramsPerUnit(of: .water) - 48) < 0.001)
+        // Bee bread is the pollen and honey that went into it.
+        #expect(abs(ColonyScale.gramsPerUnit(of: .beeBread) - (0.8 * 15 + 0.35 * 40)) < 0.001)
+
+        // The two derivations of honey agree: `nectarPerHoney` units of
+        // nectar at about a third sugar make one unit of honey at 82%.
+        let config = SimulationConfig.standard
+        let nectarIn = config.nectarPerHoney * ColonyScale.gramsPerUnit(of: .nectar)
+        let honeyOut = nectarIn * 0.35 / 0.82
+        #expect(abs(honeyOut - ColonyScale.gramsPerUnit) / ColonyScale.gramsPerUnit < 0.10)
+
+        // Every kind weighs something.
+        for kind in ResourceKind.allCases {
+            #expect(ColonyScale.gramsPerUnit(of: kind) > 0)
+        }
+    }
+
+    @Test("A weight is said to three figures, and to the gram when it is small")
+    func weights() {
+        #expect(ColonyScale.weight(grams: 0) == "0 g")
+        #expect(ColonyScale.weight(grams: 0.2) == "under 1 g")
+        #expect(ColonyScale.weight(grams: 2.6) == "3 g")
+        #expect(ColonyScale.weight(grams: 14) == "10 g")
+        #expect(ColonyScale.weight(grams: 780) == "780 g")
+        #expect(ColonyScale.weight(grams: 2_080) == "2.1 kg")
+        #expect(ColonyScale.weight(grams: 42_000) == "42 kg")
+        #expect(52.0.asWeight(of: .pollen) == "780 g")
+        #expect(2.6.asWeight(of: .royalJelly) == "3 g")
+    }
+
     @Test("The explanation says the scale and not the engine's word for it")
     func explanation() {
         #expect(ColonyScale.explanation.contains("sixty"))

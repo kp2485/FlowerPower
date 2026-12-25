@@ -47,6 +47,11 @@ struct SiteChooserView: View {
     /// Offers only cavities with more room than this, when there are any.
     /// For "Move to a Larger Cavity".
     var largerThan: Int?
+    /// The swarm's own debate over these cavities, and how far it has got.
+    /// When the scouts have agreed, theirs is the cavity that starts
+    /// selected: the bees choose, and the player may overrule them.
+    var debate: SwarmDebate?
+    var debateRounds = 0
     let onChoose: (SiteOption) -> Void
 
     @State private var selection: ChunkCoordinate?
@@ -69,8 +74,36 @@ struct SiteChooserView: View {
         return !options.contains { $0.siteType.maximumCells > largerThan }
     }
 
+    /// Where the scouts have agreed to go, if they have and it is on offer.
+    private var scoutsChoice: SiteOption? {
+        guard let debate, debate.isDecided(after: debateRounds), let chunk = debate.chosen
+        else { return nil }
+        return offered.first { $0.chunk == chunk }
+    }
+
+    /// Where most of them are dancing for while they still disagree.
+    private var scoutsLeaning: SiteOption? {
+        guard let debate, reason == .followingSwarm, !debate.isDecided(after: debateRounds),
+              let leader = debate.rows(after: debateRounds).first(where: \.isLeading)
+        else { return nil }
+        return offered.first { $0.chunk == leader.chunk }
+    }
+
+    /// What is selected: the player's pick, else where the scouts agreed,
+    /// else where they are leaning, else the first on the list.
     private var chosen: SiteOption? {
-        offered.first { $0.chunk == selection } ?? offered.first
+        offered.first { $0.chunk == selection } ?? scoutsChoice ?? scoutsLeaning ?? offered.first
+    }
+
+    /// What the scouts make of a cavity right now, for its row.
+    private func scoutsNote(for option: SiteOption) -> String? {
+        guard let debate else { return nil }
+        if option.chunk == scoutsChoice?.chunk { return "The scouts chose this one." }
+        guard !debate.isDecided(after: debateRounds),
+              let row = debate.rows(after: debateRounds).first(where: { $0.chunk == option.chunk }),
+              row.dancers > 0
+        else { return nil }
+        return "\(row.tally) dancing for it\(row.isLeading ? ", the most" : "")."
     }
 
     var body: some View {
@@ -88,8 +121,25 @@ struct SiteChooserView: View {
                         .foregroundStyle(.secondary)
                     }
 
+                    if let debate, reason == .followingSwarm {
+                        SwarmDebateView(debate: debate, rounds: debateRounds)
+
+                        if let scoutsChoice, let chosen, chosen.chunk != scoutsChoice.chunk {
+                            Label(
+                                "You are overruling the scouts, who chose the \(scoutsChoice.title) at \(scoutsChoice.placeName).",
+                                systemImage: "hand.raised"
+                            )
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+
                     ForEach(offered) { option in
-                        SiteOptionRow(option: option, isSelected: option.chunk == chosen?.chunk)
+                        SiteOptionRow(
+                            option: option, isSelected: option.chunk == chosen?.chunk,
+                            scoutsNote: scoutsNote(for: option)
+                        )
                             .contentShape(Rectangle())
                             .onTapGesture { selection = option.chunk }
                             .accessibilityAction { selection = option.chunk }
@@ -111,8 +161,12 @@ struct SiteChooserView: View {
             .safeAreaInset(edge: .bottom) {
                 Button {
                     guard let chosen else { return }
-                    // A move throws away everything the colony has built.
-                    if reason == .relocating {
+                    // A move throws away everything the colony has built, and
+                    // going with a swarm is leaving the colony for good. Both
+                    // are asked twice — and this button stands where "Follow
+                    // the Swarm" stood a moment ago, so a second tap meant
+                    // for that one would otherwise settle the swarm.
+                    if asksTwice {
                         isConfirming = true
                     } else {
                         onChoose(chosen)
@@ -126,20 +180,28 @@ struct SiteChooserView: View {
                 .foregroundStyle(Theme.onHoney)
                 .controlSize(.large)
                 .disabled(chosen == nil)
+                // On the button, so the question opens from what was pressed.
+                .confirmationDialog(
+                    reason == .relocating ? "Abandon the nest?" : "Go with the swarm?",
+                    isPresented: $isConfirming,
+                    titleVisibility: .visible
+                ) {
+                    if reason == .relocating {
+                        Button("Abscond to \(chosen?.title ?? "Here")", role: .destructive) {
+                            if let chosen { onChoose(chosen) }
+                        }
+                        Button("Stay", role: .cancel) {}
+                    } else {
+                        Button("Settle There") {
+                            if let chosen { onChoose(chosen) }
+                        }
+                        Button("Not Yet", role: .cancel) {}
+                    }
+                } message: {
+                    Text(confirmation)
+                }
                 .padding()
                 .background(.bar)
-            }
-            .confirmationDialog(
-                "Abandon the nest?",
-                isPresented: $isConfirming,
-                titleVisibility: .visible
-            ) {
-                Button("Abscond to \(chosen?.title ?? "Here")", role: .destructive) {
-                    if let chosen { onChoose(chosen) }
-                }
-                Button("Stay", role: .cancel) {}
-            } message: {
-                Text("The comb, the stores and all the brood stay behind, and so does the garden. This cannot be undone.")
             }
         }
         .sensoryFeedback(.selection, trigger: selection)
@@ -159,6 +221,34 @@ struct SiteChooserView: View {
         case .adoptingSwarm: return "Settle the Swarm"
         case .followingWildSwarm: return "Go With the Swarm"
         }
+    }
+
+    /// Whether settling here is asked twice.
+    private var asksTwice: Bool {
+        switch reason {
+        case .relocating, .followingSwarm, .followingWildSwarm: return true
+        case .afterCollapse, .adoptingSwarm: return false
+        }
+    }
+
+    /// What the second asking says.
+    private var confirmation: String {
+        if reason == .relocating {
+            return "The comb, the stores and all the brood stay behind, and so does the garden. This cannot be undone."
+        }
+        var lines: [String] = []
+        if let chosen { lines.append("The \(chosen.title) at \(chosen.placeName).") }
+        lines.append("You leave this colony to carry on without you, and start again with the swarm.")
+        if let debate, reason == .followingSwarm, let chosen {
+            if let scoutsChoice {
+                if scoutsChoice.chunk != chosen.chunk {
+                    lines.append("The scouts chose the \(scoutsChoice.title) at \(scoutsChoice.placeName). You are taking them somewhere else.")
+                }
+            } else if !debate.hasFailed(after: debateRounds) {
+                lines.append("The scouts have not agreed yet. You are deciding for them.")
+            }
+        }
+        return lines.joined(separator: " ")
     }
 
     private var actionTitle: String {
@@ -219,6 +309,7 @@ private struct SiteOptionRow: View {
 
     let option: SiteOption
     let isSelected: Bool
+    var scoutsNote: String?
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
@@ -246,6 +337,13 @@ private struct SiteOptionRow: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+
+                if let scoutsNote {
+                    Label(scoutsNote, systemImage: "bubble.left.and.bubble.right.fill")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Theme.queen)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
 
                 ForEach(notes, id: \.self) { note in
                     Label(note, systemImage: "circle.hexagongrid.fill")

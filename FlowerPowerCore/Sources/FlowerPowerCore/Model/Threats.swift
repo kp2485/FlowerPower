@@ -271,6 +271,44 @@ public enum Predator: String, Codable, CaseIterable, Sendable {
         }
     }
 
+    /// Whether it is found wherever honey bees are, as against having a
+    /// range. A wasp, an ant, a mouse and a person are everywhere; a bear, a
+    /// skunk, a honey badger and a bee-eater are somewhere, and
+    /// `Biome.predatorMultiplier(for:)` is zero for them anywhere else.
+    public var isCosmopolitan: Bool {
+        switch self {
+        case .wasp, .robberBee, .ant, .waxMoth, .mouse, .human, .crabSpider, .dragonfly:
+            return true
+        case .bear, .badger, .skunk, .raccoon, .opossum,
+             .beeEater, .honeyBuzzard, .woodpecker, .shrike,
+             .hornet, .hiveBeetle, .prayingMantis, .toad:
+            return false
+        }
+    }
+
+    /// How far from its own ground it will come to a nest, in metres. Zero
+    /// for an animal that stays where it lives, and for the ones that are
+    /// everywhere, which need no ground to come from.
+    ///
+    /// Orders of magnitude rather than measurements. A bear and a honey
+    /// badger cover tens of kilometres and a small hive beetle flies ten or
+    /// more, which is further than a bee forages, so anywhere on the map is
+    /// in reach. A raccoon, a skunk and an opossum work a kilometre or three
+    /// in a night; a hornet hunts within a couple of kilometres of her nest;
+    /// a woodpecker holds a territory about that wide. A toad sits under the
+    /// entrance it was born near.
+    public var rangeMetres: Double {
+        switch self {
+        case .bear, .badger, .hiveBeetle: return FlowerPatch.maximumForagingRange
+        case .raccoon: return 3_000
+        case .skunk, .opossum: return 2_500
+        case .hornet, .woodpecker: return 2_000
+        case .toad: return 0
+        case .beeEater, .honeyBuzzard, .shrike, .prayingMantis: return 0
+        case .wasp, .robberBee, .ant, .waxMoth, .mouse, .human, .crabSpider, .dragonfly: return 0
+        }
+    }
+
     public var isNocturnal: Bool {
         switch self {
         case .skunk, .raccoon, .opossum, .mouse, .waxMoth, .toad: return true

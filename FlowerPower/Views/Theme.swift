@@ -153,6 +153,17 @@ enum Theme {
         case .farmland: return Color(red: 0.87, green: 0.81, blue: 0.56)
         case .village: return Color(red: 0.78, green: 0.56, blue: 0.45)
         case .heath: return Color(red: 0.64, green: 0.54, blue: 0.68)
+        // The far country. Kept in the same muted family, and placed in the
+        // gaps the seven leave: ochre, silver-green, rust, blue spruce, sand
+        // rose, deep teal and eucalypt grey-blue. Each is a hue apart from
+        // its nearest neighbour at home, not just a shade.
+        case .prairie: return Color(red: 0.80, green: 0.68, blue: 0.38)
+        case .garrigue: return Color(red: 0.70, green: 0.74, blue: 0.66)
+        case .savanna: return Color(red: 0.78, green: 0.50, blue: 0.30)
+        case .taiga: return Color(red: 0.33, green: 0.43, blue: 0.52)
+        case .desert: return Color(red: 0.89, green: 0.72, blue: 0.62)
+        case .rainforest: return Color(red: 0.16, green: 0.45, blue: 0.42)
+        case .bush: return Color(red: 0.55, green: 0.65, blue: 0.74)
         }
     }
 
