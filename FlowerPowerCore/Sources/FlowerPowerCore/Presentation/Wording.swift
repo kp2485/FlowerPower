@@ -23,3 +23,15 @@ extension String {
         prefix(1).uppercased() + dropFirst()
     }
 }
+
+public enum Wording {
+
+    /// "a", "a and b", "a, b and c".
+    public static func list(_ items: [String]) -> String {
+        switch items.count {
+        case 0: return ""
+        case 1: return items[0]
+        default: return items.dropLast().joined(separator: ", ") + " and " + items[items.count - 1]
+        }
+    }
+}

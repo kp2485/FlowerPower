@@ -347,7 +347,7 @@ enum Fates {
         var swarmDays = Array(repeating: [Int](), count: Season.allCases.count)
         var swarmSizes: [Int] = []
         var swarmDaysLeft: [Int] = []
-        for biome in Biome.allCases {
+        for biome in Biome.native {
             let full = histories(
                 trials: trials, offset: 0, site: reference, biome: biome,
                 config: config, start: start
@@ -542,6 +542,9 @@ enum Fates {
                 print("            ]")
             }
         }
+        print("        // Far country is not measured: it borrows the ground most like it.")
+        print("        default:")
+        print("            return table(for: biome.fateAnalogue, established: established)")
         print("        }")
         print("    }")
         print("")
@@ -570,6 +573,8 @@ enum Fates {
                 print("            return [" + numbers.map(number).joined(separator: ", ") + "]")
             }
         }
+        print("        default:")
+        print("            return swarmTable(for: biome.fateAnalogue, established: established)")
         print("        }")
         print("    }")
         print("")
@@ -609,7 +614,7 @@ enum Fates {
         print(pad("", 11) + pad("engine", 20) + pad("table", 20) + "furthest apart")
 
         var worst = 0.0
-        for biome in Biome.allCases {
+        for biome in Biome.native {
             // Seeds past any the table could have been measured on.
             let runs = histories(
                 trials: trials, offset: 100_000, site: reference, biome: biome,

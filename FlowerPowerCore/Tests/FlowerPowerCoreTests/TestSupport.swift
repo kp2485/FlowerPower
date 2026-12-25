@@ -73,6 +73,11 @@ enum Fixture {
             )
         }
 
+        // A garden and nothing more. Since 2026-12-24 a photograph of clover
+        // puts a meadow on the map if there is none, with its own stands on
+        // it, and these tests are about the fourteen flowers planted here.
+        // `LivingWorldTests` is where that is tested.
+        simulation.config.photographsFindGround = false
         for index in 0..<patches {
             simulation.registerPhotograph(
                 photoLocalIdentifier: "photo-\(index)",
@@ -82,6 +87,7 @@ enum Fixture {
             )
             simulation.setDistance(distance, forPatchAt: index)
         }
+        simulation.config.photographsFindGround = config.photographsFindGround
 
         return simulation
     }
@@ -100,6 +106,8 @@ enum Fixture {
             at: HiveLocation(type: .livingTreeCavity), startingAt: epoch, seed: seed
         )
         simulation.mutateWorld { $0.removeWildPatches() }
+        // And no country arriving with a photograph either: see above.
+        simulation.config.photographsFindGround = false
         return simulation
     }
 }

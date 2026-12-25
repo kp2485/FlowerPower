@@ -168,6 +168,17 @@ public struct SimulationConfig: Codable, Equatable, Sendable {
     /// colony never meets it.
     public var foundingCombCells: Int = 50
 
+    /// Workers in the swarm a first colony is founded from.
+    ///
+    /// `Hive.foundingWorkerCount`, which is 24: at sixty bees to a bee,
+    /// about 1,400. That is a small cast swarm. A prime swarm is ten to
+    /// twelve thousand — some 170 to 200 here — and this is a setting so
+    /// that the difference can be measured (`beesim --set foundingWorkers=`)
+    /// rather than argued about. The stores and the first comb a colony is
+    /// given are scaled with it, so a swarm seven times the size arrives
+    /// with seven times the honey in its crops.
+    public var foundingWorkers: Int = Hive.foundingWorkerCount
+
     /// Days of the colony's own upkeep a founding colony keeps back from
     /// building.
     public var foundingReserveDays: Double = 2
@@ -547,6 +558,23 @@ public struct SimulationConfig: Codable, Equatable, Sendable {
     /// and the country is sparse the way real country is: most cells are grass
     /// or canopy with nothing in them for a bee.
     public var wildPatchDensity: Double = 0.15
+
+    /// Whether a photograph of a plant puts its home ground on the map.
+    /// See `GroundFind`. A switch so that the feature can be measured with
+    /// and without (`beesim --set photographsFindGround=0`), and so that a
+    /// test about something else can have a garden and nothing more.
+    public var photographsFindGround: Bool = true
+
+    /// How thickly ground a photograph found is planted, in place of
+    /// `wildPatchDensity`, when that is thinner.
+    ///
+    /// Country the fields draw is sparse on purpose — about one stand to a
+    /// parish, see above. Ground the scouts went looking for is not a random
+    /// parish: they came back because there was something there. At 0.5 a
+    /// prairie has three stands on it and a desert two, which is enough for
+    /// the find to be somewhere a colony would send foragers, two kilometres
+    /// out, and not enough to replace a garden.
+    public var foundGroundDensity: Double = 0.5
 
     /// How far the biome tables are allowed to move a threat, as a multiplier
     /// on their deviation from one.
@@ -964,6 +992,7 @@ extension SimulationConfig {
         cellsMaintainedPerBee = try read(.cellsMaintainedPerBee, defaults.cellsMaintainedPerBee)
         combDecayRate = try read(.combDecayRate, defaults.combDecayRate)
         foundingCombCells = try read(.foundingCombCells, defaults.foundingCombCells)
+        foundingWorkers = try read(.foundingWorkers, defaults.foundingWorkers)
         foundingReserveDays = try read(.foundingReserveDays, defaults.foundingReserveDays)
 
         // Consumption
@@ -1072,6 +1101,8 @@ extension SimulationConfig {
         danceDistanceExponent = try read(.danceDistanceExponent, defaults.danceDistanceExponent)
         danceFloorPatches = try read(.danceFloorPatches, defaults.danceFloorPatches)
         wildPatchDensity = try read(.wildPatchDensity, defaults.wildPatchDensity)
+        photographsFindGround = try read(.photographsFindGround, defaults.photographsFindGround)
+        foundGroundDensity = try read(.foundGroundDensity, defaults.foundGroundDensity)
         biomeThreatScale = try read(.biomeThreatScale, defaults.biomeThreatScale)
         scoutShare = try read(.scoutShare, defaults.scoutShare)
         scoutDays = try read(.scoutDays, defaults.scoutDays)

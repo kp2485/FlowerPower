@@ -379,11 +379,17 @@ struct CountryTests {
 
     @Test("Each biome's own animals are the likelier ones there")
     func predatorTablesFavourTheirGround() {
-        #expect(Biome.woodland.predatorMultiplier(for: .badger) > 1.4)
-        #expect(Biome.village.predatorMultiplier(for: .badger) < 0.8)
+        // Since 2026-12-24 an animal is on its own ground and not at all on
+        // ground it does not live on: the honey badger is a savanna animal
+        // and the bear a northern-forest one, and neither is in an English
+        // wood. See `LivingWorldTests`.
+        #expect(Biome.savanna.predatorMultiplier(for: .badger) > 1.4)
+        #expect(Biome.woodland.predatorMultiplier(for: .badger) == 0)
         #expect(Biome.village.predatorMultiplier(for: .wasp) > 1.4)
-        #expect(Biome.heath.predatorMultiplier(for: .bear) > 1.4)
-        #expect(Biome.woodland.predatorMultiplier(for: .bear) < 0.8)
+        #expect(Biome.taiga.predatorMultiplier(for: .bear) > 1.4)
+        #expect(Biome.heath.predatorMultiplier(for: .bear) == 0)
+        #expect(Biome.woodland.predatorMultiplier(for: .woodpecker) > 1.4)
+        #expect(Biome.meadow.predatorMultiplier(for: .wasp) < 0.8)
 
         // Every biome names somebody, and nobody is named everywhere.
         for biome in Biome.allCases {

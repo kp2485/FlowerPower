@@ -228,13 +228,19 @@ public struct DepartedSwarm: Codable, Equatable, Sendable {
     /// The lineage record of the queen who left, so she keeps her number.
     public let queenNumber: Int?
 
+    /// How its scouts chose a home: held once, on the day it left, and kept
+    /// so it can be watched. Nil for a swarm from before 2026-12-24, for one
+    /// somebody sent, and on a colony with no map to scout. See `SwarmDebate`.
+    public var debate: SwarmDebate?
+
     public init(
         day: Int,
         queen: Bee,
         workers: [Bee],
         genetics: QueenGenetics,
         honeyCarried: Double,
-        queenNumber: Int?
+        queenNumber: Int?,
+        debate: SwarmDebate? = nil
     ) {
         self.day = day
         self.queen = queen
@@ -242,6 +248,23 @@ public struct DepartedSwarm: Codable, Equatable, Sendable {
         self.genetics = genetics
         self.honeyCarried = honeyCarried
         self.queenNumber = queenNumber
+        self.debate = debate
+    }
+
+    /// By hand for the debate's sake alone. The first five keys have been in
+    /// every swarm ever saved and the queen's number is optional; a debate
+    /// that cannot be read — written by a later build, or damaged — is a
+    /// swarm with no debate, which is every swarm before 2026-12-24, and
+    /// not a save that will not open.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        day = try container.decode(Int.self, forKey: .day)
+        queen = try container.decode(Bee.self, forKey: .queen)
+        workers = try container.decode([Bee].self, forKey: .workers)
+        genetics = try container.decode(QueenGenetics.self, forKey: .genetics)
+        honeyCarried = try container.decode(Double.self, forKey: .honeyCarried)
+        queenNumber = try container.decodeIfPresent(Int.self, forKey: .queenNumber)
+        debate = try? container.decodeIfPresent(SwarmDebate.self, forKey: .debate)
     }
 
     public var beeCount: Int { workers.count + 1 }

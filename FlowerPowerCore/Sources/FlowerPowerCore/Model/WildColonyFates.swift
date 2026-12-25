@@ -229,6 +229,9 @@ public enum WildColonyFates {
                 0.118, 0.838, 0.000, 0.957,
                 0.227, 0.773, 0.027, 0.685
             ]
+        // Far country is not measured: it borrows the ground most like it.
+        default:
+            return table(for: biome.fateAnalogue, established: established)
         }
     }
 
@@ -282,6 +285,8 @@ public enum WildColonyFates {
             return [0.692, 0.000, 0.186, 0.000, 0.000, 0.005, 0.000, 0.000]
         case (.heath, true):
             return [0.692, 0.186, 0.639, 0.184, 0.000, 0.005, 0.000, 0.000]
+        default:
+            return swarmTable(for: biome.fateAnalogue, established: established)
         }
     }
 

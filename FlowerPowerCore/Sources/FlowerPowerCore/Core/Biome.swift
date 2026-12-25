@@ -2,7 +2,8 @@
 //  Biome.swift
 //  FlowerPowerCore
 //
-//  The seven kinds of country the world is made of.
+//  The kinds of country the world is made of: seven the map is generated
+//  from, and seven more that arrive with a photograph.
 //
 //  They come from the field guide rather than the other way round. The thirty
 //  species in `FlowerCatalogue` already say where they grow — "in every mown
@@ -28,6 +29,43 @@ public enum Biome: String, Codable, CaseIterable, Sendable, Comparable {
     case village
     case heath
 
+    // Far country. The generator never makes these on its own: each arrives
+    // when the player photographs something that grows there — see
+    // `homeGround(of:)` and `Terrain.transplants`. Added after the seven so
+    // that nothing already ordered by `<` moves.
+    case prairie
+    case garrigue
+    case savanna
+    case taiga
+    case desert
+    case rainforest
+    case bush
+
+    /// The seven the generator draws a map from. English lowland, all of it.
+    public static let native: [Biome] = [
+        .meadow, .hedgerow, .woodland, .riverbank, .farmland, .village, .heath
+    ]
+
+    /// Whether this ground only ever arrives with a photograph.
+    public var isFarCountry: Bool { !Self.native.contains(self) }
+
+    /// The ground at home whose measured fates a far ground borrows.
+    ///
+    /// `WildColonyFates` is a table `beesim --fates` measures by playing
+    /// hundreds of colonies on each ground, and it has been taken for the
+    /// seven at home only. Until the far country is measured too, a colony
+    /// on the map there lives and dies as one does on the nearest thing to
+    /// it. Itself, for the seven.
+    public var fateAnalogue: Biome {
+        switch self {
+        case .meadow, .hedgerow, .woodland, .riverbank, .farmland, .village, .heath:
+            return self
+        case .prairie: return .meadow
+        case .garrigue, .savanna, .desert: return .heath
+        case .taiga, .rainforest, .bush: return .woodland
+        }
+    }
+
     /// `CaseIterable` order, so anything that needs a deterministic sequence
     /// of biomes can sort rather than iterate a dictionary.
     public static func < (lhs: Biome, rhs: Biome) -> Bool {
@@ -46,6 +84,29 @@ public enum Biome: String, Codable, CaseIterable, Sendable, Comparable {
         case .farmland: return "Farmland"
         case .village: return "Village"
         case .heath: return "Heath"
+        case .prairie: return "Prairie"
+        case .garrigue: return "Garrigue"
+        case .savanna: return "Savanna"
+        case .taiga: return "Taiga"
+        case .desert: return "Desert"
+        case .rainforest: return "Rainforest"
+        case .bush: return "Bush"
+        }
+    }
+
+    /// Where in the world it is, for the far country, in a word or two.
+    /// Nil for the seven at home, which are where the game has always been.
+    public var whereabouts: String? {
+        switch self {
+        case .meadow, .hedgerow, .woodland, .riverbank, .farmland, .village, .heath:
+            return nil
+        case .prairie: return "North America"
+        case .garrigue: return "the Mediterranean"
+        case .savanna: return "southern Africa"
+        case .taiga: return "the northern forest"
+        case .desert: return "the Sonoran desert"
+        case .rainforest: return "the tropics"
+        case .bush: return "Australia"
         }
     }
 
@@ -78,6 +139,27 @@ public enum Biome: String, Codable, CaseIterable, Sendable, Comparable {
         case .heath:
             return "Heather and bugloss on acid, peaty ground. Nearly nothing "
                 + "until August, and then the richest flow there is."
+        case .prairie:
+            return "Coneflower, goldenrod and sunflowers in tall grass. Little "
+                + "before midsummer, then gold until the frost."
+        case .garrigue:
+            return "Lavender, rosemary and thyme on dry limestone. Rosemary in "
+                + "a mild winter and thyme through the heat."
+        case .savanna:
+            return "Thorn trees and aloes in dry grass. The thorns flower after "
+                + "rain and the aloes in winter, with a hungry autumn between."
+        case .taiga:
+            return "Fireweed on the burns and willow along the creeks. Nothing "
+                + "until the thaw, then a few weeks as rich as anywhere."
+        case .desert:
+            return "Mesquite along the washes and prickly pear on the flats. A "
+                + "short spring of plenty and a long dry year around it."
+        case .rainforest:
+            return "Palms in flower every month and coffee for three white days "
+                + "after rain. Never a dearth and never a great flow."
+        case .bush:
+            return "Gums and banksias on poor sand. The gums give honey by the "
+                + "canopy-load and pollen a colony cannot live on alone."
         }
     }
 
@@ -112,6 +194,24 @@ public enum Biome: String, Codable, CaseIterable, Sendable, Comparable {
             ]
         case .heath:
             return ["heather", "goldenrod", "vipers_bugloss"]
+        // The far country. Catalogue species where they are natives of it —
+        // coneflower, goldenrod, the Michaelmas daisy and the sunflower are
+        // all prairie plants, however long they have stood in English
+        // borders — and `FarFlora` for the rest.
+        case .prairie:
+            return ["echinacea", "goldenrod", "aster", "sunflower"]
+        case .garrigue:
+            return ["lavender", "rosemary", "thyme", "borage", "vipers_bugloss", "thistle"]
+        case .savanna:
+            return ["acacia", "aloe"]
+        case .taiga:
+            return ["fireweed", "willow", "bramble", "heather"]
+        case .desert:
+            return ["mesquite", "prickly_pear", "phacelia"]
+        case .rainforest:
+            return ["coconut_palm", "coffee"]
+        case .bush:
+            return ["eucalyptus", "banksia"]
         }
     }
 
@@ -145,6 +245,13 @@ public enum Biome: String, Codable, CaseIterable, Sendable, Comparable {
         case .farmland: return 4
         case .village: return 6
         case .heath: return 4
+        case .prairie: return 6
+        case .garrigue: return 5
+        case .savanna: return 4
+        case .taiga: return 4
+        case .desert: return 4
+        case .rainforest: return 5
+        case .bush: return 5
         }
     }
 
@@ -165,6 +272,15 @@ public enum Biome: String, Codable, CaseIterable, Sendable, Comparable {
         case .farmland: return 1.4
         case .village: return 0.9
         case .heath: return 1.3
+        // A burn of fireweed or a stand of gums in flower is one enormous
+        // patch; a desert wash is thin however good the mesquite is.
+        case .prairie: return 1.1
+        case .garrigue: return 0.9
+        case .savanna: return 1.0
+        case .taiga: return 1.3
+        case .desert: return 0.8
+        case .rainforest: return 0.8
+        case .bush: return 1.4
         }
     }
 
@@ -172,33 +288,37 @@ public enum Biome: String, Codable, CaseIterable, Sendable, Comparable {
 
     /// What a predator's daily chance is multiplied by on this ground.
     ///
-    /// The table is `WORLD.md` section 4's "who hunts there" column and
-    /// nothing else. A predator on the ground it belongs to is between 1.5 and
-    /// 2.0; everywhere else it is `elsewhere`, which is well below one — the
-    /// point is not that a badger is impossible in a village but that a wood
-    /// is badger country and a churchyard is not.
+    /// **Zero for an animal that does not live there.** Until 2026-12-24 every
+    /// animal not named for a ground was 0.6 on it, which put bears on English
+    /// moors, raccoons in churchyards and a honey badger in every wood: the
+    /// roster is from four continents and the map was one county. Now each
+    /// ground lists who hunts on it, and an animal with a range
+    /// (`Predator.isCosmopolitan` false) that is not on the list is not there
+    /// at all. The seven grounds at home keep only what lives in lowland
+    /// Britain; the far country is where the rest of the roster belongs.
     ///
-    /// This is also what quietly makes the roster coherent. It is North
-    /// American as much as British — bear, raccoon, skunk, opossum — and
-    /// assigning each animal to the ground it belongs on lets the game be
-    /// nowhere in particular rather than pretending to be somewhere and
-    /// getting it wrong.
+    /// An animal found everywhere bees are — wasps, ants, wax moths, mice,
+    /// robbers, people — is `elsewhere` on ground that does not name it,
+    /// below one as before: a churchyard has ants, it is just not ant country.
     ///
     /// Written as nested switches rather than a dictionary for the reason the
     /// whole engine avoids them: a `Dictionary` is iterated in `Hasher` order,
     /// and while this one is only ever looked up, a table nobody can
     /// accidentally iterate is a table that cannot go wrong.
     public func predatorMultiplier(for predator: Predator) -> Double {
-        let elsewhere = 0.6
+        if let named = namedMultiplier(for: predator) { return named }
+        return predator.isCosmopolitan ? 0.6 : 0
+    }
 
+    /// The ground's own table: who it is known for, and how much.
+    private func namedMultiplier(for predator: Predator) -> Double? {
         switch self {
         case .meadow:
             switch predator {
-            case .badger: return 1.7
             case .toad: return 1.7
             case .ant: return 1.6
             case .crabSpider: return 1.9
-            default: return elsewhere
+            default: return nil
             }
         case .hedgerow:
             switch predator {
@@ -206,23 +326,23 @@ public enum Biome: String, Codable, CaseIterable, Sendable, Comparable {
             case .hornet: return 1.8
             case .mouse: return 1.6
             case .shrike: return 1.9
-            default: return elsewhere
+            default: return nil
             }
         case .woodland:
             switch predator {
-            case .badger: return 1.9
             case .woodpecker: return 2.0
             case .honeyBuzzard: return 1.9
             case .mouse: return 1.7
             case .waxMoth: return 1.6
-            default: return elsewhere
+            case .hornet: return 1.2
+            default: return nil
             }
         case .riverbank:
             switch predator {
             case .toad: return 1.9
             case .dragonfly: return 1.9
             case .mouse: return 1.6
-            default: return elsewhere
+            default: return nil
             }
         case .farmland:
             switch predator {
@@ -231,26 +351,113 @@ public enum Biome: String, Codable, CaseIterable, Sendable, Comparable {
             case .human: return 1.8
             case .robberBee: return 1.9
             case .ant: return 1.5
-            default: return elsewhere
+            default: return nil
             }
         case .village:
             switch predator {
             case .wasp: return 2.0
-            case .raccoon: return 1.8
-            case .opossum: return 1.6
-            case .skunk: return 1.7
             case .human: return 1.5
-            default: return elsewhere
+            // Other people's bees, and the green woodpecker on the church
+            // wall in a hard winter.
+            case .robberBee: return 1.4
+            case .woodpecker: return 1.0
+            default: return nil
             }
         case .heath:
             switch predator {
             case .shrike: return 1.7
-            case .prayingMantis: return 1.7
+            // The heather crab spider is the one that sits in the bells.
+            case .crabSpider: return 1.7
+            case .dragonfly: return 1.5
+            case .ant: return 1.5
+            default: return nil
+            }
+
+        // MARK: The far country
+
+        case .prairie:
+            switch predator {
+            // The skunk scratches at the entrance after dark and eats what
+            // comes out to see: the textbook pest of an American apiary.
+            case .skunk: return 2.0
+            case .raccoon: return 1.8
+            case .opossum: return 1.6
+            case .bear: return 1.0
+            case .prayingMantis: return 1.5
+            case .hiveBeetle: return 1.4
+            default: return nil
+            }
+        case .garrigue:
+            switch predator {
+            case .beeEater: return 2.0
+            case .prayingMantis: return 1.8
+            case .hornet: return 1.8
+            case .shrike: return 1.5
+            case .crabSpider: return 1.4
+            case .ant: return 1.4
+            default: return nil
+            }
+        case .savanna:
+            switch predator {
+            // Where the honey badger actually lives, and the small hive
+            // beetle, and people who have taken honey from wild nests for as
+            // long as there have been people.
+            case .badger: return 2.0
+            case .hiveBeetle: return 2.0
             case .beeEater: return 1.8
+            case .ant: return 1.8
+            case .human: return 1.6
+            default: return nil
+            }
+        case .taiga:
+            switch predator {
             case .bear: return 2.0
-            default: return elsewhere
+            case .woodpecker: return 1.8
+            case .mouse: return 1.7
+            case .honeyBuzzard: return 1.2
+            default: return nil
+            }
+        case .desert:
+            switch predator {
+            case .ant: return 1.9
+            case .toad: return 1.5
+            case .skunk: return 1.3
+            case .prayingMantis: return 1.4
+            case .crabSpider: return 1.3
+            default: return nil
+            }
+        case .rainforest:
+            switch predator {
+            // Army ants take a nest in a night, and wax moth breeds all year
+            // where there is no winter to stop it.
+            case .ant: return 2.0
+            case .waxMoth: return 1.9
+            case .hiveBeetle: return 1.7
+            case .hornet: return 1.7
+            case .toad: return 1.6
+            default: return nil
+            }
+        case .bush:
+            switch predator {
+            // The rainbow bee-eater, the cane toad under the entrance at
+            // night, and the hive beetle that came in 2002.
+            case .beeEater: return 1.8
+            case .toad: return 1.9
+            case .hiveBeetle: return 1.6
+            case .ant: return 1.6
+            default: return nil
             }
         }
+    }
+
+    /// Who hunts on this ground, most characteristic first: everything the
+    /// table names, in the order of its multiplier and then of the roster.
+    public var hunters: [Predator] {
+        Predator.allCases
+            .compactMap { predator in namedMultiplier(for: predator).map { (predator, $0) } }
+            .enumerated()
+            .sorted { $0.element.1 != $1.element.1 ? $0.element.1 > $1.element.1 : $0.offset < $1.offset }
+            .map(\.element.0)
     }
 
     /// What a pathogen's daily arrival chance is multiplied by on this ground.
@@ -277,6 +484,14 @@ public enum Biome: String, Codable, CaseIterable, Sendable, Comparable {
             case .hedgerow: return 0.9
             case .farmland: return 0.9
             case .heath: return 0.7
+            // Wet and warm is nosema's ground; dry is not.
+            case .rainforest: return 1.6
+            case .taiga: return 1.2
+            case .prairie: return 1.0
+            case .bush: return 0.9
+            case .savanna: return 0.8
+            case .garrigue: return 0.7
+            case .desert: return 0.6
             }
 
         case .chalkbrood:
@@ -288,6 +503,13 @@ public enum Biome: String, Codable, CaseIterable, Sendable, Comparable {
             case .village: return 0.9
             case .farmland: return 0.8
             case .heath: return 0.7
+            case .rainforest: return 1.6
+            case .taiga: return 1.5
+            case .prairie: return 1.0
+            case .bush: return 0.9
+            case .savanna: return 0.7
+            case .garrigue: return 0.7
+            case .desert: return 0.6
             }
 
         case .americanFoulbrood:
@@ -301,6 +523,14 @@ public enum Biome: String, Codable, CaseIterable, Sendable, Comparable {
             case .riverbank: return 0.9
             case .woodland: return 0.8
             case .heath: return 0.8
+            // Where bees are kept in number, and where they are not.
+            case .prairie: return 1.3
+            case .bush: return 1.2
+            case .garrigue: return 1.1
+            case .savanna: return 0.9
+            case .rainforest: return 0.9
+            case .desert: return 0.8
+            case .taiga: return 0.7
             }
         }
     }

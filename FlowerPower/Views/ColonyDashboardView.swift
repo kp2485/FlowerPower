@@ -1027,7 +1027,10 @@ private struct DecisionSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        // A swarm that has left is three choices and, since 2026-12-24, what
+        // its scouts are saying: halfway up, "Stay With the Colony" was
+        // under the fold and only "Follow the Swarm" showed.
+        .presentationDetents(kind == .departed ? [.large] : [.medium, .large])
     }
 
     /// The switch only picks; each case's "is it still open" lives in a
@@ -1513,7 +1516,7 @@ private struct ResourceTile: View {
     var delta: Double? = nil
 
     private var spokenAmount: String {
-        "\(kind.displayName): \(amount.asWeight)" + spoken(delta: delta, as: .weight)
+        "\(kind.displayName): \(amount.asWeight(of: kind))" + spoken(delta: delta, as: .store(kind))
     }
 
     var body: some View {
@@ -1523,17 +1526,18 @@ private struct ResourceTile: View {
                 .imageScale(.large)
                 .accessibilityHidden(true)
 
-            // By weight: a unit of the engine's is 40 g (`ColonyScale`).
-            Text(amount.asWeight)
+            // By its own weight: a unit of honey is 40 g, of pollen 15 g
+            // (`ColonyScale.gramsPerUnit(of:)`).
+            Text(amount.asWeight(of: kind))
                 .font(.headline.monospacedDigit())
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 // The live tick changes these every few minutes; rolling the
                 // digits is what lets the player see the colony working.
                 .contentTransition(.numericText(value: amount))
-                .animation(.snappy, value: amount.asWeight)
+                .animation(.snappy, value: amount.asWeight(of: kind))
 
-            if let delta { DeltaChip(delta: delta, measure: .weight) }
+            if let delta { DeltaChip(delta: delta, measure: .store(kind)) }
 
             Text(kind.displayName)
                 .font(.caption2)

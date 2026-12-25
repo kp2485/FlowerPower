@@ -161,7 +161,20 @@ extension Simulation {
         includingPresentNest: Bool = false,
         from centre: ChunkCoordinate = .origin
     ) -> [SiteOption] {
-        guard let terrain = world.terrain else { return [] }
+        world.siteOptions(includingPresentNest: includingPresentNest, from: centre)
+    }
+}
+
+extension World {
+
+    /// The list behind `Simulation.siteOptions`, on the world itself so that
+    /// a swarm's scouts can be given it on the day they leave: the debate is
+    /// held over exactly the cavities the player is later shown.
+    public func siteOptions(
+        includingPresentNest: Bool = false,
+        from centre: ChunkCoordinate = .origin
+    ) -> [SiteOption] {
+        guard let terrain else { return [] }
         let generator = terrain.generator
 
         func option(_ cavity: Terrain.Cavity, known: Bool) -> SiteOption {
@@ -187,13 +200,13 @@ extension Simulation {
             let home = terrain.homeChunk
             options.append(SiteOption(
                 chunk: .origin,
-                siteType: world.hive.location.type,
+                siteType: hive.location.type,
                 feature: terrain.nestFeature,
                 placeName: home.name,
                 biome: home.biome,
                 distanceMetres: 0,
                 direction: nil,
-                combLeft: world.hive.comb.builtCells,
+                combLeft: hive.comb.builtCells,
                 isKnownGround: true,
                 isPresentNest: true,
                 past: nil
@@ -202,17 +215,17 @@ extension Simulation {
 
         // Every free cavity in range, nearest first, on ground the colony
         // knows and ground it does not.
-        let all = world.freeCavities(known: nil, within: World.swarmRings, around: centre)
+        let all = freeCavities(known: nil, within: Self.swarmRings, around: centre)
         let known = all.filter { terrain.hasDiscovered($0.chunk) }
 
-        var chosen = Set(known.prefix(Self.nearestSiteOptions).map(\.chunk))
+        var chosen = Set(known.prefix(Simulation.nearestSiteOptions).map(\.chunk))
         var grounds = Set(chosen.map { generator.biome(at: $0) })
 
         // Then the nearest on each kind of ground not yet on the list,
         // wherever it is. This is what makes the choice a choice: a village
         // colony's six nearest cavities are six bee boxes, and the heath is
         // three parishes further on.
-        for cavity in all where chosen.count < Self.mostSiteOptions {
+        for cavity in all where chosen.count < Simulation.mostSiteOptions {
             let biome = generator.biome(at: cavity.chunk)
             guard !grounds.contains(biome) else { continue }
             grounds.insert(biome)
@@ -220,7 +233,7 @@ extension Simulation {
         }
 
         // And never fewer than a few, if the country has them.
-        for cavity in all where chosen.count < Self.fewestSiteOptions {
+        for cavity in all where chosen.count < Simulation.fewestSiteOptions {
             chosen.insert(cavity.chunk)
         }
 
@@ -546,5 +559,61 @@ extension Simulation {
             avoiding: taken
         )
         world.lastSwarm = nil
+    }
+}
+
+// MARK: - The scouts' debate
+
+extension World {
+
+    /// Apart from the generator's salts and the settling draw.
+    static let debateSalt: UInt64 = 53
+
+    /// Holds the departed swarm's debate, if it has not been held.
+    ///
+    /// Called on the day a swarm leaves. The scouts are given every cavity
+    /// the player would be offered, and what they decide is kept on the
+    /// swarm. Seeded from the map, the day and the queen, never from the
+    /// colony's own dice: see `SwarmDebate.init`.
+    mutating func holdSwarmDebate() {
+        guard var swarm = lastSwarm, swarm.debate == nil, let terrain else { return }
+
+        let sites = siteOptions().map { option in
+            SwarmDebate.Site(
+                chunk: option.chunk, siteType: option.siteType, feature: option.feature,
+                placeName: option.placeName, distanceMetres: option.distanceMetres,
+                combLeft: option.combLeft
+            )
+        }
+        guard !sites.isEmpty else { return }
+
+        swarm.debate = SwarmDebate(
+            sites: sites,
+            swarmBees: swarm.beeCount,
+            seed: WorldGenerator.hash(
+                seed: terrain.seed, salt: Self.debateSalt,
+                q: swarm.day, r: swarm.queenNumber ?? 0
+            )
+        )
+        lastSwarm = swarm
+    }
+}
+
+extension Simulation {
+
+    /// How many rounds of the departed swarm's debate have been danced.
+    public var swarmDebateRounds: Int {
+        guard let swarm = world.lastSwarm else { return 0 }
+        return SwarmDebate.rounds(since: swarm.day, day: clock.day, hour: clock.hourOfDay)
+    }
+
+    /// Where the departed swarm's scouts have agreed to go, once they have,
+    /// and if the cavity is still there to be had.
+    public var swarmsChoice: SiteOption? {
+        guard let debate = world.lastSwarm?.debate,
+              debate.isDecided(after: swarmDebateRounds),
+              let chosen = debate.chosen
+        else { return nil }
+        return siteOptions().first { $0.chunk == chosen }
     }
 }

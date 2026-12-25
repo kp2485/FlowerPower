@@ -132,6 +132,9 @@ struct SaveCompatibilityTests {
                 document[label] = value + 1
             } else if kind == Optional<Double>.self {
                 document[label] = 0.375
+            } else if kind == Bool.self, let value = child.value as? Bool {
+                // A switch is moved by being thrown.
+                document[label] = !value
             } else {
                 Issue.record("config.\(label) is a \(kind), which this test cannot move")
             }
@@ -141,9 +144,12 @@ struct SaveCompatibilityTests {
             SimulationConfig.self, from: JSONSerialization.data(withJSONObject: document)
         )
 
-        // Every property here is a number, and an optional one unwraps.
+        // Every property here is a number or a switch, and an optional one
+        // unwraps. A switch first: a `Bool` out of JSON also reads as a
+        // number, and a number is not what it is.
         func number(_ value: Any) -> Double? {
-            (value as? Double) ?? (value as? Int).map(Double.init)
+            if let flag = value as? Bool { return flag ? 1 : 0 }
+            return (value as? Double) ?? (value as? Int).map(Double.init)
         }
         for child in Mirror(reflecting: decoded).children {
             guard let label = child.label, let expected = document[label] else { continue }

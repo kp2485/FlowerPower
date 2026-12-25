@@ -73,6 +73,8 @@ extension EnvironmentValues {
 enum DeltaMeasure {
     case bees
     case weight
+    /// One kind of store, by its own weight (`ColonyScale.gramsPerUnit(of:)`).
+    case store(ResourceKind)
 
     /// The size of a change, without its sign. `rounded` is in the engine's
     /// own figures, already rounded to a whole bee or a whole unit.
@@ -80,6 +82,7 @@ enum DeltaMeasure {
         switch self {
         case .bees: return abs(rounded).asBees
         case .weight: return Double(abs(rounded)).asWeight
+        case .store(let kind): return Double(abs(rounded)).asWeight(of: kind)
         }
     }
 }

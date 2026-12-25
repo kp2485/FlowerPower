@@ -116,6 +116,10 @@ public enum SimEvent: Equatable, Sendable {
     case wildColonyRecovered(place: String)
     /// One of them threw a swarm, and the swarm can be gone with.
     case wildColonySwarmed(place: String)
+
+    /// A photograph put ground on the map: the plant's own country, which
+    /// the map did not have. See `GroundFind`.
+    case groundFound(biome: Biome, place: String, flower: String)
 }
 
 /// Aggregated outcome of a span of simulated time.
@@ -323,7 +327,7 @@ extension SimEvent {
              .threatBegan, .threatEnded, .swarmPreparing, .swarmAbandoned,
              .postureAdopted, .entranceSealed, .honeyTaken, .fed,
              .combAdded, .colonyDivided, .milestone,
-             .swarmSettled, .wildColonyLost, .wildColonySwarmed:
+             .swarmSettled, .wildColonyLost, .wildColonySwarmed, .groundFound:
             return true
         }
     }
@@ -357,7 +361,7 @@ extension SimEvent {
         case .queenEmerged, .queenMated, .supersededQueen, .nectarFlowBegan,
              .infectionCleared, .attackRepelled, .queenCellStarted:
             return .notable
-        case .swarmSettled, .wildColonyLost, .wildColonySwarmed:
+        case .swarmSettled, .wildColonyLost, .wildColonySwarmed, .groundFound:
             // News from somewhere else. Never a warning: nothing the player
             // can do about it, and nothing wrong with the colony they have.
             return .notable

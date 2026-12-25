@@ -622,10 +622,10 @@ extension DashboardSummary {
         let dry = units == 0 && flyingSeason
         return Tile(
             kind: .intake,
-            headline: units.asWeight,
+            headline: units.asWeight(of: .nectar),
             caption: dry ? "nothing coming in today" : "of nectar today",
             severity: dry ? .notable : .calm,
-            spoken: dry ? "Nothing coming in today" : "\(units.asWeight) of nectar today"
+            spoken: dry ? "Nothing coming in today" : "\(units.asWeight(of: .nectar)) of nectar today"
         )
     }
 

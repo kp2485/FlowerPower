@@ -351,12 +351,28 @@ public struct Hive: Codable, Equatable, Sendable {
             ))
         }
 
+        // A bigger swarm carries more and builds more in its first days.
+        // One at the founding size, so the colony every save and every
+        // measurement began with is exactly the colony it was.
+        let scale = Double(max(1, workerCount)) / Double(foundingWorkerCount)
+        var stores = foundingStores
+        var comb = foundingComb(capacity: location.type.maximumCells)
+        if workerCount != foundingWorkerCount {
+            for kind in ResourceKind.allCases {
+                if let amount = stores[kind] { stores[kind] = amount * scale }
+            }
+            let capacity = location.type.maximumCells
+            let workerCells = min(Int((60 * scale).rounded()), max(60, capacity * 9 / 10))
+            let droneCells = min(Int((6 * scale).rounded()), max(6, capacity - workerCells))
+            comb = Comb(workerCells: workerCells, droneCells: droneCells, capacity: capacity)
+        }
+
         return Hive(
             location: location,
             bees: bees,
             // A swarm carries several days of food in the bees themselves.
-            resources: ResourcePool(foundingStores),
-            comb: foundingComb(capacity: location.type.maximumCells),
+            resources: ResourcePool(stores),
+            comb: comb,
             genetics: genetics
         )
     }

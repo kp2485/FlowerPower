@@ -75,9 +75,84 @@ public enum ColonyScale {
         return Int((Double(real) / 100).rounded()) * 100
     }
 
-    /// Kilograms of honey, or of nectar, in so many units.
+    /// Kilograms of honey in so many units.
     public static func kilograms(_ units: Double) -> Double {
         units * gramsPerUnit / 1000
+    }
+
+    // MARK: - Each store by its own measure
+
+    /// What one unit of a stored thing weighs, in grams.
+    ///
+    /// Honey's 40 g is derived above, from what a bee eats. The same figure
+    /// for everything else made a nest of six thousand bees hold "1.6 kg of
+    /// water" and "100 g of royal jelly", which no nest does. Each has its
+    /// own unit in the engine, and three of them can be weighed the way
+    /// honey was — from something a single bee is known to do:
+    ///
+    /// - **Nectar** by the load. A forager brings `nectarPerForager` units a
+    ///   trip and carries about 40 mg; she is sixty foragers. With the
+    ///   default config that is 32 g a unit — and three units of it make one
+    ///   of honey, 96 g of nectar at about a third sugar becoming 40 g of
+    ///   honey at four fifths, which is the sum a beekeeper would do. The two
+    ///   derivations were made separately and agree.
+    /// - **Pollen** by the load: `pollenPerForager` units and about 15 mg, the
+    ///   two pellets on her legs. 15 g a unit.
+    /// - **Water** by the load: `waterPerCarrier` units and about 40 mg. 48 g.
+    /// - **Bee bread** is what went into it: `pollenPerBeeBread` of pollen
+    ///   and `honeyPerBeeBread` of honey, at their own weights.
+    ///
+    /// Two cannot be derived, and are **estimates**:
+    ///
+    /// - **Propolis**, 5 g a unit: `entranceSealPropolis` units narrow an
+    ///   entrance, which takes a colony something like thirty grams.
+    /// - **Royal jelly**, 1 g a unit. The engine feeds a queen cell — which
+    ///   is one cell, not sixty — and a larva that stands for sixty out of
+    ///   the same pot, so no one figure is right for both. A gram puts the
+    ///   pot at a few grams, which is what a brood nest holds.
+    public static func gramsPerUnit(
+        of kind: ResourceKind,
+        config: SimulationConfig = .standard
+    ) -> Double {
+        let bees = Double(beesPerBee)
+        switch kind {
+        case .honey:
+            return gramsPerUnit
+        case .nectar:
+            return config.nectarPerForager > 0 ? bees * 0.040 / config.nectarPerForager : gramsPerUnit
+        case .pollen:
+            return config.pollenPerForager > 0 ? bees * 0.015 / config.pollenPerForager : 15
+        case .water:
+            return config.waterPerCarrier > 0 ? bees * 0.040 / config.waterPerCarrier : 48
+        case .beeBread:
+            return config.pollenPerBeeBread * gramsPerUnit(of: .pollen, config: config)
+                + config.honeyPerBeeBread * gramsPerUnit
+        case .wax:
+            // By what it costs. Bees burn about seven kilograms of honey to
+            // make one of wax, and the engine charges `honeyPerWax` units.
+            return config.honeyPerWax * gramsPerUnit / 7
+        case .propolis:
+            return 5
+        case .royalJelly:
+            return 1
+        }
+    }
+
+    /// "42 kg", "4.2 kg", "920 g", "6 g". Three figures at most.
+    ///
+    /// Grams to the nearest ten from ten up, because nobody weighs a comb to
+    /// the gram; to the gram below that, where the ten is the whole number.
+    public static func weight(grams: Double) -> String {
+        if grams <= 0 { return "0 g" }
+        if grams < 0.5 { return "under 1 g" }
+        if grams < 9.5 { return "\(Int(grams.rounded())) g" }
+        if grams < 995 { return "\(Int((grams / 10).rounded()) * 10) g" }
+        let kilograms = grams / 1000
+        if kilograms < 9.95 {
+            let tenths = Int((kilograms * 10).rounded())
+            return tenths % 10 == 0 ? "\(tenths / 10) kg" : "\(tenths / 10).\(tenths % 10) kg"
+        }
+        return "\(Int(kilograms.rounded()).grouped) kg"
     }
 
     /// The scale in a sentence, for wherever a figure needs explaining.
@@ -88,8 +163,9 @@ public enum ColonyScale {
 
     public static let explanation =
         "The colony is modelled one bee for every sixty, so each bee, egg and cell "
-        + "counted here is sixty in the nest. Stores are weighed the way a bee eats "
-        + "them: about ten milligrams of honey a day each."
+        + "counted here is sixty in the nest. Honey is weighed by what a bee eats, "
+        + "about ten milligrams a day; nectar, pollen and water by the load a forager "
+        + "carries. Propolis and royal jelly are estimates."
 }
 
 // MARK: - Saying it
@@ -117,6 +193,12 @@ extension Int {
 }
 
 extension Double {
+
+    /// Units of one kind of store as its own weight. See
+    /// `ColonyScale.gramsPerUnit(of:)`.
+    public func asWeight(of kind: ResourceKind) -> String {
+        ColonyScale.weight(grams: self * ColonyScale.gramsPerUnit(of: kind))
+    }
 
     /// Units of stores as a weight: "42 kg", "4.2 kg", "920 g".
     ///

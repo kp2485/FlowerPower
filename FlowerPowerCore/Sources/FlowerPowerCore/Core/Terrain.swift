@@ -82,6 +82,12 @@ public struct Terrain: Codable, Equatable, Sendable {
     /// may go with. One at a time: a second settles the first.
     public var swarmOnOffer: WildSwarm?
 
+    // MARK: Photographed ground
+
+    /// Ground a photograph brought onto the map, oldest first. See
+    /// `GroundFind` and `find(_:from:on:)`.
+    public var finds: [GroundFind]
+
     public init(
         seed: UInt64,
         home: ChunkCoordinate = .origin,
@@ -101,6 +107,7 @@ public struct Terrain: Codable, Equatable, Sendable {
         self.fatesSettledThrough = nil
         self.fateSeasons = 0
         self.swarmOnOffer = nil
+        self.finds = []
     }
 
     /// Decoded by hand for the reason `World` is: everything under
@@ -126,10 +133,17 @@ public struct Terrain: Codable, Equatable, Sendable {
         fatesSettledThrough = try container.decodeIfPresent(Int.self, forKey: .fatesSettledThrough)
         fateSeasons = max(0, try container.decodeIfPresent(Int.self, forKey: .fateSeasons) ?? 0)
         swarmOnOffer = try container.decodeIfPresent(WildSwarm.self, forKey: .swarmOnOffer)
+        // One find at a time, and one that cannot be read is left out: a
+        // parish going back to what the fields say is a small loss, and a
+        // save that will not open is the whole colony.
+        finds = (try container.decodeIfPresent([Readable<GroundFind>].self, forKey: .finds) ?? [])
+            .compactMap(\.value)
     }
 
     /// The generator this terrain's country comes out of.
-    public var generator: WorldGenerator { WorldGenerator(seed: seed, origin: origin) }
+    public var generator: WorldGenerator {
+        WorldGenerator(seed: seed, origin: origin, finds: finds)
+    }
 
     /// The home chunk, drawn.
     public var homeChunk: Chunk { generator.chunk(at: home) }

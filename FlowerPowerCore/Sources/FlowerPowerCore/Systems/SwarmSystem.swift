@@ -97,6 +97,8 @@ public struct SwarmSystem: DailySystem {
                 honeyCarried: carried,
                 queenNumber: world.lineage.reigning?.number
             )
+            // The scouts start looking the day they leave.
+            world.holdSwarmDebate()
         }
 
         context.emit(.swarmed(beesLost: lost))

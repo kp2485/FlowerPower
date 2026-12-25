@@ -447,8 +447,8 @@ private struct IntakeChart: View {
         let total = samples.reduce(0) { $0 + $1.nectarIntake }
         let best = samples.map(\.nectarIntake).max() ?? 0
         let empty = samples.filter { $0.nectarIntake < 0.5 }.count
-        return "\(total.asWeight) over \(samples.count.counted("day")). "
-            + "The best day brought in \(best.asWeight), "
+        return "\(total.asWeight(of: .nectar)) over \(samples.count.counted("day")). "
+            + "The best day brought in \(best.asWeight(of: .nectar)), "
             + "and \(empty.counted("day")) brought in nothing."
     }
 
@@ -456,10 +456,10 @@ private struct IntakeChart: View {
         ChartCard(
             title: "Nectar brought in",
             symbolName: "arrow.down.to.line",
-            caption: samples.last.map { "\($0.nectarIntake.asWeight) on the last full day" },
+            caption: samples.last.map { "\($0.nectarIntake.asWeight(of: .nectar)) on the last full day" },
             summary: summary,
             selected: selected,
-            readout: { "\($0.nectarIntake.asWeight) brought in" }
+            readout: { "\($0.nectarIntake.asWeight(of: .nectar)) brought in" }
         ) {
             Chart {
                 if let day = selected?.day {
@@ -494,7 +494,7 @@ private struct IntakeArea: ChartContent {
         ForEach(samples) { sample in
             AreaMark(
                 x: .value("Day", Double(sample.day)),
-                y: .value("Kilograms", ColonyScale.kilograms(sample.nectarIntake))
+                y: .value("Kilograms", sample.nectarIntake * ColonyScale.gramsPerUnit(of: .nectar) / 1000)
             )
             .foregroundStyle(Theme.nectar.gradient)
         }
@@ -510,7 +510,7 @@ private struct IntakeBars: ChartContent {
         ForEach(samples) { sample in
             BarMark(
                 x: .value("Day", Double(sample.day)),
-                y: .value("Kilograms", ColonyScale.kilograms(sample.nectarIntake))
+                y: .value("Kilograms", sample.nectarIntake * ColonyScale.gramsPerUnit(of: .nectar) / 1000)
             )
             .foregroundStyle(Theme.nectar)
         }

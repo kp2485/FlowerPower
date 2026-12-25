@@ -685,6 +685,14 @@ public struct TerrainSummary: Codable, Equatable, Sendable {
     /// so a summary written before there were such swarms still reads.
     public let wildSwarm: MapSwarm?
 
+    /// Ground a photograph brought, on the map the colony knows.
+    public let finds: [MapFind]
+
+    /// The animals this ground is known for that are about today, the
+    /// likeliest first. Not everything that could turn up: the ones the
+    /// ground makes more likely than they would be anywhere.
+    public let roamers: [Roamer]
+
     public init(
         home: Chunk,
         neighbours: [Chunk],
@@ -697,8 +705,12 @@ public struct TerrainSummary: Codable, Equatable, Sendable {
         nestFeature: SiteFeature? = nil,
         sites: [MapSite] = [],
         origin: ChunkCoordinate = .origin,
-        wildSwarm: MapSwarm? = nil
+        wildSwarm: MapSwarm? = nil,
+        finds: [MapFind] = [],
+        roamers: [Roamer] = []
     ) {
+        self.finds = finds
+        self.roamers = roamers
         self.wildSwarm = wildSwarm
         self.nestFeature = nestFeature
         self.sites = sites
@@ -718,6 +730,11 @@ public struct TerrainSummary: Codable, Equatable, Sendable {
     /// Searched over `discovered` rather than generated, so a cell in ground
     /// nobody has reached comes back nil instead of quietly revealing a parish
     /// the bees have never seen.
+    /// The find that put a parish on the map, if a photograph did.
+    public func find(at chunk: ChunkCoordinate) -> MapFind? {
+        finds.first { $0.chunk == chunk }
+    }
+
     public func chunk(containing cell: HexCoordinate) -> Chunk? {
         let coordinate = ChunkCoordinate.containing(cell)
         return discovered.first { $0.coordinate == coordinate }
@@ -893,6 +910,91 @@ public struct DepartedSwarmSummary: Codable, Equatable, Sendable {
     public let beeCount: Int
     public let honeyCarried: Double
     public let queenTitle: String
+
+    /// How its scouts are choosing a home, and how far they have got. Nil
+    /// for a swarm whose debate was never held. See `SwarmDebate`.
+    public let debate: SwarmDebate?
+    /// Rounds danced so far: `SwarmDebate.rounds(since:day:hour:)` at the
+    /// moment the snapshot was taken.
+    public let debateRounds: Int
+
+    public init(
+        day: Int, beeCount: Int, honeyCarried: Double, queenTitle: String,
+        debate: SwarmDebate? = nil, debateRounds: Int = 0
+    ) {
+        self.day = day
+        self.beeCount = beeCount
+        self.honeyCarried = honeyCarried
+        self.queenTitle = queenTitle
+        self.debate = debate
+        self.debateRounds = debateRounds
+    }
+}
+
+/// Ground a photograph put on the map, as the map shows it.
+public struct MapFind: Codable, Equatable, Sendable, Identifiable {
+    /// Measured from the nest, like everything else the map draws.
+    public let chunk: ChunkCoordinate
+    public let biome: Biome
+    public let placeName: String
+    /// What was photographed.
+    public let flower: String
+    public let day: Int
+
+    public var id: ChunkCoordinate { chunk }
+
+    public init(chunk: ChunkCoordinate, biome: Biome, placeName: String, flower: String, day: Int) {
+        self.chunk = chunk
+        self.biome = biome
+        self.placeName = placeName
+        self.flower = flower
+        self.day = day
+    }
+}
+
+/// An animal that is about today, and where it comes from.
+public struct Roamer: Codable, Equatable, Sendable, Identifiable {
+
+    public enum Reason: String, Codable, Sendable {
+        /// It lives on the ground the nest is on.
+        case home
+        /// It comes to the nest from ground within its range.
+        case ranging
+        /// It hunts where the foragers are working.
+        case foraging
+    }
+
+    public let predator: Predator
+    public let reason: Reason
+    /// The ground it is from.
+    public let biome: Biome
+    /// The parish, when it is not the nest's own.
+    public let placeName: String?
+    /// What its daily chance is multiplied by.
+    public let multiplier: Double
+
+    public var id: Predator { predator }
+
+    public init(
+        predator: Predator, reason: Reason, biome: Biome, placeName: String?, multiplier: Double
+    ) {
+        self.predator = predator
+        self.reason = reason
+        self.biome = biome
+        self.placeName = placeName
+        self.multiplier = multiplier
+    }
+
+    /// "Skunk, from Long Prairie".
+    public var line: String {
+        switch reason {
+        // The animal in lower case: this is read in the middle of a
+        // sentence, after "About today:". The place keeps its capitals.
+        case .home: return predator.nameInASentence
+        case .ranging: return "\(predator.nameInASentence) from \(placeName ?? "the " + biome.displayName.lowercased())"
+        case .foraging: return "\(predator.nameInASentence) on the \(biome.displayName.lowercased())"
+        }
+    }
 }
 
 // MARK: - Building
@@ -937,7 +1039,9 @@ extension Simulation {
                     honeyCarried: swarm.honeyCarried,
                     queenTitle: swarm.queenNumber
                         .flatMap { number in world.lineage.queens.first { $0.number == number }?.title }
-                        ?? "the old queen"
+                        ?? "the old queen",
+                    debate: swarm.debate,
+                    debateRounds: swarmDebateRounds
                 )
             },
             entranceSealed: world.entranceSealed,
@@ -1223,8 +1327,66 @@ extension Simulation {
                     queenTitle: swarm.queenTitle,
                     parent: terrain.wildColonies.first { $0.id == swarm.colonyID }?.origin
                 )
-            }
+            },
+            finds: mapFinds(terrain),
+            roamers: roamers(terrain)
         )
+    }
+
+    /// Photographed ground the colony still knows, oldest first.
+    private func mapFinds(_ terrain: Terrain) -> [MapFind] {
+        guard !terrain.finds.isEmpty else { return [] }
+        let generator = terrain.generator
+        return terrain.finds.compactMap { find in
+            // Kept in the country's coordinates; drawn in the nest's.
+            let chunk = ChunkCoordinate(
+                q: find.place.q - terrain.origin.q, r: find.place.r - terrain.origin.r
+            )
+            guard terrain.hasDiscovered(chunk), !find.flower.isEmpty else { return nil }
+            return MapFind(
+                chunk: chunk, biome: find.biome,
+                placeName: generator.chunk(at: chunk).name,
+                flower: find.flower, day: find.day
+            )
+        }
+    }
+
+    /// The animals the ground makes likelier than they would be anywhere,
+    /// in season, the likeliest first and the roster's own order after that.
+    private func roamers(_ terrain: Terrain) -> [Roamer] {
+        guard let wildlife = Wildlife(world) else { return [] }
+        let generator = terrain.generator
+        let season = self.season
+
+        var found: [(offset: Int, roamer: Roamer)] = []
+        for (offset, predator) in Predator.allCases.enumerated() {
+            guard predator.activeSeasons.contains(season) else { continue }
+            let multiplier = wildlife.multiplier(for: predator)
+            // An animal that is merely everywhere is not news about the
+            // ground. One the ground is known for is.
+            guard multiplier >= 0.9, let biome = wildlife.source(of: predator) else { continue }
+
+            let reason: Roamer.Reason
+            var place: String?
+            if predator.attackStyle == .field, !wildlife.foraging.isEmpty {
+                reason = biome == wildlife.home ? .home : .foraging
+            } else if biome == wildlife.home {
+                reason = .home
+            } else {
+                reason = .ranging
+                place = wildlife.ranging(predator).map { generator.chunk(at: $0.from.chunk).name }
+            }
+            found.append((offset, Roamer(
+                predator: predator, reason: reason, biome: biome,
+                placeName: place, multiplier: multiplier
+            )))
+        }
+        return found
+            .sorted {
+                $0.roamer.multiplier != $1.roamer.multiplier
+                    ? $0.roamer.multiplier > $1.roamer.multiplier : $0.offset < $1.offset
+            }
+            .map(\.roamer)
     }
 
     /// Every cavity on known ground but the nest's own.

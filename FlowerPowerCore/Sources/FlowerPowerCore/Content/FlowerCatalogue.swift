@@ -439,9 +439,15 @@ public enum FlowerCatalogue {
         uniqueKeysWithValues: all.map { ($0.id, $0) }
     )
 
-    /// Looks up a species by the identifier a classifier emitted.
+    /// The wild-only species of far country, by identifier. See `FarFlora`.
+    private static let farIndex: [String: FlowerSpecies] = Dictionary(
+        uniqueKeysWithValues: farFlora.map { ($0.id, $0) }
+    )
+
+    /// Looks up a species by the identifier a classifier emitted, or that a
+    /// biome's list names. The collection first, then the far flora.
     public static func species(withID id: String) -> FlowerSpecies? {
-        index[id]
+        index[id] ?? farIndex[id]
     }
 
     /// Species in bloom during a given season, best nectar first — the list to

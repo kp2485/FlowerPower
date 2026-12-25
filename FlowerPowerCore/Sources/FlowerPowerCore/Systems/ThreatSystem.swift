@@ -30,9 +30,14 @@ public struct ThreatSystem: DailySystem {
                 context.emit(.threatEnded(threat.predator))
             }
         } else {
+            // Read once a day rather than once a predator: who is about is a
+            // fact about the ground, and the ground does not move in a day.
+            let wildlife = Wildlife(world)
             for predator in Predator.allCases {
                 guard predator.activeSeasons.contains(context.season) else { continue }
-                guard context.rng.chance(encounterChance(predator, world, context)) else { continue }
+                guard context.rng.chance(
+                    encounterChance(predator, world, context, wildlife)
+                ) else { continue }
 
                 // An abandoned nest is robbed like any other, with no window on
                 // it, or a dead colony went on being asked how to defend itself.
@@ -63,7 +68,8 @@ public struct ThreatSystem: DailySystem {
     private func encounterChance(
         _ predator: Predator,
         _ world: World,
-        _ context: TickContext
+        _ context: TickContext,
+        _ wildlife: Wildlife?
     ) -> Double {
         var chance = predator.dailyEncounterChance
 
@@ -73,8 +79,17 @@ public struct ThreatSystem: DailySystem {
         // biome touches nothing else in this system: what a predator does when
         // it arrives is the site's business and the colony's, exactly as
         // before. `biomeThreatScale = 0` returns this line to 1.0.
-        if let biome = world.terrain?.homeBiome {
-            chance *= context.config.scaled(biome.predatorMultiplier(for: predator))
+        //
+        // Since 2026-12-24 it is the ground the nest stands on, the ground
+        // within the animal's reach, and for what hunts at flowers the ground
+        // the foragers are on: see `Wildlife`. An animal that does not live
+        // on any of it is not about — `scaled` leans a multiplier toward
+        // one, and nought of a bear is no bear — unless the scale is nought
+        // itself, which is the switch that takes the ground out altogether.
+        if let wildlife {
+            let multiplier = wildlife.multiplier(for: predator)
+            guard multiplier > 0 || context.config.biomeThreatScale == 0 else { return 0 }
+            chance *= context.config.scaled(multiplier)
         }
 
         // Ground-dwelling raiders find some sites far more easily than others.

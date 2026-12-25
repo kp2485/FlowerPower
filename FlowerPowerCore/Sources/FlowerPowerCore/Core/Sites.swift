@@ -46,14 +46,17 @@ public enum SiteFeature: String, Codable, CaseIterable, Sendable {
     case outcrop
     case rockCleft
     case dryMound
+    // For the far country, where the tree is not an oak or a beech.
+    case hollowTrunk
+    case windfallen
 
     /// The kind of nest it is. Everything the engine does with a site —
     /// insulation, room, how easily it is held — comes from this, exactly as
     /// it did when the type was chosen from a list.
     public var siteType: HiveLocationType {
         switch self {
-        case .hollowOak: return .livingTreeCavity
-        case .windfall: return .fallenTree
+        case .hollowOak, .hollowTrunk: return .livingTreeCavity
+        case .windfall, .windfallen: return .fallenTree
         case .willowBough: return .underTreeBranch
         case .bankBurrow, .oldSett: return .animalBurrow
         case .barnRoof, .chimney: return .humanStructure
@@ -80,6 +83,8 @@ public enum SiteFeature: String, Codable, CaseIterable, Sendable {
         case .outcrop: return "the rock face"
         case .rockCleft: return "a cleft in the rock"
         case .dryMound: return "the dry mound"
+        case .hollowTrunk: return "a hollow trunk"
+        case .windfallen: return "a fallen trunk"
         }
     }
 
@@ -98,6 +103,8 @@ public enum SiteFeature: String, Codable, CaseIterable, Sendable {
         case .outcrop: return "Rock Face"
         case .rockCleft: return "Rock Cleft"
         case .dryMound: return "Dry Mound"
+        case .hollowTrunk: return "Hollow Trunk"
+        case .windfallen: return "Fallen Trunk"
         }
     }
 }
@@ -119,6 +126,14 @@ public extension Biome {
         case .farmland: return 0.50
         case .heath: return 0.50
         case .meadow: return 0.45
+        // Trees with holes in them, or rock, or neither.
+        case .rainforest: return 0.80
+        case .taiga: return 0.75
+        case .bush: return 0.70
+        case .savanna: return 0.60
+        case .garrigue: return 0.55
+        case .prairie: return 0.40
+        case .desert: return 0.40
         }
     }
 
@@ -147,6 +162,22 @@ public extension Biome {
             return [.churchWall, .churchWall, .chimney, .chimney, .beeBox]
         case .heath:
             return [.outcrop, .outcrop, .bankBurrow, .dryMound, .rockCleft]
+        case .prairie:
+            return [.oldSett, .bankBurrow, .hollowTrunk, .beeBox]
+        case .garrigue:
+            return [.rockCleft, .rockCleft, .outcrop, .hollowTrunk]
+        case .savanna:
+            // A dead termite mound is where a wild colony in Africa is as
+            // likely to be as anywhere, which is why the site type exists.
+            return [.dryMound, .dryMound, .hollowTrunk, .rockCleft]
+        case .taiga:
+            return [.hollowTrunk, .hollowTrunk, .windfallen, .outcrop]
+        case .desert:
+            return [.rockCleft, .rockCleft, .outcrop, .dryMound]
+        case .rainforest:
+            return [.hollowTrunk, .hollowTrunk, .hollowTrunk, .windfallen]
+        case .bush:
+            return [.hollowTrunk, .hollowTrunk, .windfallen, .outcrop]
         }
     }
 }

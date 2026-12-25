@@ -77,6 +77,9 @@ extension SimEvent {
             return "The colony at \(place) did not come through the \(season.rawValue). Its comb is still there."
         case .wildColonySwarmed(let place):
             return "The colony at \(place) has thrown a swarm. You can go with it."
+        case .groundFound(let biome, let place, let flower):
+            return "\(flower) is a plant of the \(biome.displayName.lowercased()). "
+                + "The scouts have found some: \(place) is on the map."
         case .wildColonyFaltered(let place):
             return "The colony at \(place) has gone quiet."
         case .wildColonyRecovered(let place):

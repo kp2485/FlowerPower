@@ -275,6 +275,10 @@ struct DepartedSwarmCard: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
+            if let debate = swarm.debate {
+                SwarmDebateLine(debate: debate, rounds: swarm.debateRounds)
+            }
+
             Button {
                 isChoosingSite = true
             } label: {
@@ -310,7 +314,10 @@ struct DepartedSwarmCard: View {
                         isChoosingSite = false
                     }
                 } else {
-                    SiteChooserView(reason: .followingSwarm, options: options) { site in
+                    SiteChooserView(
+                        reason: .followingSwarm, options: options,
+                        debate: swarm.debate, debateRounds: swarm.debateRounds
+                    ) { site in
                         store.followSwarm(toSiteAt: site.chunk)
                         answers += 1
                         isChoosingSite = false
