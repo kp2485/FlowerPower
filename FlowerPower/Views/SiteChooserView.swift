@@ -244,11 +244,22 @@ struct SiteChooserView: View {
                 if scoutsChoice.chunk != chosen.chunk {
                     lines.append("The scouts chose the \(scoutsChoice.title) at \(scoutsChoice.placeName). You are taking them somewhere else.")
                 }
-            } else if !debate.hasFailed(after: debateRounds) {
+            } else if debate.hasFailed(after: debateRounds) {
+                lines.append("The scouts never agreed. You are deciding for them.")
+            } else {
                 lines.append("The scouts have not agreed yet. You are deciding for them.")
             }
         }
         return lines.joined(separator: " ")
+    }
+
+    /// The heading over a swarm's cavities, which follows its debate: it
+    /// went on saying the scouts were out looking after they had agreed.
+    private var followingHeadline: String {
+        guard let debate else { return "The swarm's scouts are out looking at cavities." }
+        if debate.isDecided(after: debateRounds) { return "The swarm's scouts have chosen a cavity." }
+        if debate.hasFailed(after: debateRounds) { return "The swarm's scouts could not agree on a cavity." }
+        return "The swarm's scouts are out looking at cavities."
     }
 
     private var actionTitle: String {
@@ -260,7 +271,7 @@ struct SiteChooserView: View {
         VStack(alignment: .leading, spacing: 10) {
             switch reason {
             case .followingSwarm:
-                Text("The swarm's scouts are out looking at cavities.")
+                Text(followingHeadline)
                     .font(.title3.weight(.semibold))
                 Text("Where they settle is the cavity, the ground around it, and how far it is from here. The colony you are leaving stays on the map, and so does the garden: the flowers are where you planted them, and a swarm that goes far has a long flight back.")
                     .font(.subheadline)

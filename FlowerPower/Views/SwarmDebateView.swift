@@ -98,19 +98,26 @@ private struct SwarmDebateRow: View {
 
     let row: SwarmDebate.Row
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(row.title)
-                    .font(.subheadline.weight(row.isChosen || row.isLeading ? .semibold : .regular))
-                Text(row.placeName)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                Spacer(minLength: 8)
-                Text(row.tally)
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(row.isChosen ? Theme.healthy : .secondary)
+            if dynamicTypeSize.isAccessibilitySize {
+                // Three things on a line do not fit at these sizes, and what
+                // gave was the place: "the Almsh…", "Low Spi…", on a screen
+                // whose whole point is which cavity is which.
+                VStack(alignment: .leading, spacing: 2) {
+                    title
+                    place.fixedSize(horizontal: false, vertical: true)
+                    tally
+                }
+            } else {
+                HStack(alignment: .firstTextBaseline) {
+                    title
+                    place.lineLimit(1)
+                    Spacer(minLength: 8)
+                    tally
+                }
             }
 
             GeometryReader { proxy in
@@ -129,6 +136,23 @@ private struct SwarmDebateRow: View {
             "\(row.title), \(row.placeName). \(row.tally)."
                 + (row.isLeading ? " Leading." : "")
         )
+    }
+
+    private var title: some View {
+        Text(row.title)
+            .font(.subheadline.weight(row.isChosen || row.isLeading ? .semibold : .regular))
+    }
+
+    private var place: some View {
+        Text(row.placeName)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+    }
+
+    private var tally: some View {
+        Text(row.tally)
+            .font(.caption.monospacedDigit())
+            .foregroundStyle(row.isChosen ? Theme.healthy : .secondary)
     }
 }
 

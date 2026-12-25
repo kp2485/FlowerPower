@@ -138,7 +138,12 @@ struct HiveWidgetView: View {
                         Image(systemName: summary.status.symbolName)
                             .foregroundStyle(WidgetTheme.colour(for: summary.status))
                             .accessibilityHidden(true)
-                        Text(summary.status.displayName).font(.headline)
+                        // One line: the small widget broke it as "Strug-"
+                        // over "gling".
+                        Text(summary.status.displayName)
+                            .font(.headline)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
                         Spacer()
                         Image(systemName: WidgetTheme.symbol(for: summary.season))
                             .foregroundStyle(.secondary)
@@ -150,13 +155,31 @@ struct HiveWidgetView: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(family == .systemSmall ? 2 : 3)
                     Spacer(minLength: 0)
-                    Gauge(value: summary.gauge.value) {
-                        Text(summary.gauge.meaning.label)
-                    } currentValueLabel: {
-                        Text(summary.gauge.caption)
+                    if family == .systemSmall {
+                        // Beside its bar the reading had half the width of a
+                        // small widget, and since the colony is counted at
+                        // its real size that is "8,20…". Over the bar it has
+                        // the whole width.
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(summary.gauge.caption)
+                                .font(.caption.weight(.semibold).monospacedDigit())
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                            ProgressView(value: min(max(summary.gauge.value, 0), 1))
+                                .tint(WidgetTheme.colour(for: summary.status))
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(summary.gauge.meaning.label)
+                        .accessibilityValue(summary.gauge.caption)
+                    } else {
+                        Gauge(value: summary.gauge.value) {
+                            Text(summary.gauge.meaning.label)
+                        } currentValueLabel: {
+                            Text(summary.gauge.caption)
+                        }
+                        .gaugeStyle(.accessoryLinear)
+                        .tint(WidgetTheme.colour(for: summary.status))
                     }
-                    .gaugeStyle(.accessoryLinear)
-                    .tint(WidgetTheme.colour(for: summary.status))
 
                     // A decision displaces the counts rather than squeezing
                     // in beside them. A window that closes in a day is worth
@@ -176,9 +199,15 @@ struct HiveWidgetView: View {
                             // As the app says them: sixty bees to each one
                             // the engine follows, and stores by weight
                             // (`ColonyScale`).
-                            Label(summary.population.asBees, systemImage: "hexagon.fill")
-                                .accessibilityLabel("Bees")
-                                .accessibilityValue(summary.population.asBees)
+                            //
+                            // Not the bees when the gauge above is already
+                            // the bees: in spring and summer it read
+                            // "8,200 bees" with "8,200" under it.
+                            if summary.gauge.meaning != .population {
+                                Label(summary.population.asBees, systemImage: "hexagon.fill")
+                                    .accessibilityLabel("Bees")
+                                    .accessibilityValue(summary.population.asBees)
+                            }
                             Label(summary.honey.asWeight, systemImage: "drop.fill")
                                 .accessibilityLabel("Honey")
                                 .accessibilityValue(summary.honey.asWeight)
